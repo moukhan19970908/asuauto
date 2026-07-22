@@ -9,15 +9,25 @@ class LoyaltyState extends Equatable {
   final int nextLevelPoints;
   final String qrData;
 
+  /// Название уровня как его прислала 1С, например «Свыше 0 (1%)».
+  /// Пустая строка — показываем название по [level].
+  final String levelTitle;
+
   const LoyaltyState({
     this.isLoading = true,
     this.balance = 0,
     this.level = LoyaltyLevel.gold,
-    this.nextLevelPoints = 440,
+    this.nextLevelPoints = 0,
     this.qrData = '',
+    this.levelTitle = '',
   });
 
+  /// /checkUser не возвращает порог следующего уровня, поэтому прогресс
+  /// показываем только если эти данные откуда-то есть.
+  bool get hasNextLevelInfo => nextLevelPoints > 0;
+
   String get levelName {
+    if (levelTitle.isNotEmpty) return levelTitle;
     switch (level) {
       case LoyaltyLevel.silver:
         return 'SILVER';
@@ -44,7 +54,10 @@ class LoyaltyState extends Equatable {
       case LoyaltyLevel.silver:
         return balance / 1000.0;
       case LoyaltyLevel.gold:
-        return balance / (balance + nextLevelPoints);
+        final total = balance + nextLevelPoints;
+        // Новый пользователь: 0 баллов и неизвестный порог — иначе 0/0 = NaN,
+        // а NaN роняет LinearProgressIndicator.
+        return total == 0 ? 0.0 : balance / total;
       case LoyaltyLevel.platinum:
         return 1.0;
     }
@@ -56,6 +69,7 @@ class LoyaltyState extends Equatable {
     LoyaltyLevel? level,
     int? nextLevelPoints,
     String? qrData,
+    String? levelTitle,
   }) {
     return LoyaltyState(
       isLoading: isLoading ?? this.isLoading,
@@ -63,10 +77,11 @@ class LoyaltyState extends Equatable {
       level: level ?? this.level,
       nextLevelPoints: nextLevelPoints ?? this.nextLevelPoints,
       qrData: qrData ?? this.qrData,
+      levelTitle: levelTitle ?? this.levelTitle,
     );
   }
 
   @override
   List<Object?> get props =>
-      [isLoading, balance, level, nextLevelPoints, qrData];
+      [isLoading, balance, level, nextLevelPoints, qrData, levelTitle];
 }

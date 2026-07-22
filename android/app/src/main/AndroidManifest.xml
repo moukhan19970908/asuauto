@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Нужно для запросов к API 1С. В debug/profile-манифестах это
+         разрешение добавляет сам Flutter, в релизе его нужно объявить здесь. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="asuauto"
         android:name="${applicationName}"

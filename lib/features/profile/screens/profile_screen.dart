@@ -84,9 +84,18 @@ class ProfileScreen extends StatelessWidget {
         // Transaction history
         _buildSectionHeader(context, 'История покупок', 'Все операции'),
         const SizedBox(height: 12),
-        ...state.transactions.map(
-          (t) => _TransactionItem(transaction: t),
-        ),
+        if (state.transactions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Операций пока нет',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
+        else
+          ...state.transactions.map(
+            (t) => _TransactionItem(transaction: t),
+          ),
         const SizedBox(height: 20),
         // Settings
         _buildSectionHeader(context, 'Настройки', null),

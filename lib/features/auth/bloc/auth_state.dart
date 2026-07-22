@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../data/user_model.dart';
+
 enum AuthStatus { initial, loading, otpSent, success, failure }
 
 class AuthState extends Equatable {
@@ -9,12 +11,16 @@ class AuthState extends Equatable {
   final String? errorMessage;
   final int otpTimerSeconds;
 
+  /// Данные пользователя из 1С. Заполняются после подтверждения кода.
+  final UserModel? user;
+
   const AuthState({
     this.status = AuthStatus.initial,
     this.name = '',
     this.phone = '',
     this.errorMessage,
     this.otpTimerSeconds = 60,
+    this.user,
   });
 
   AuthState copyWith({
@@ -23,16 +29,22 @@ class AuthState extends Equatable {
     String? phone,
     String? errorMessage,
     int? otpTimerSeconds,
+    UserModel? user,
+    // errorMessage: null в copyWith неотличим от «не передан», поэтому
+    // сбрасываем ошибку явным флагом.
+    bool clearError = false,
   }) {
     return AuthState(
       status: status ?? this.status,
       name: name ?? this.name,
       phone: phone ?? this.phone,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       otpTimerSeconds: otpTimerSeconds ?? this.otpTimerSeconds,
+      user: user ?? this.user,
     );
   }
 
   @override
-  List<Object?> get props => [status, name, phone, errorMessage, otpTimerSeconds];
+  List<Object?> get props =>
+      [status, name, phone, errorMessage, otpTimerSeconds, user];
 }

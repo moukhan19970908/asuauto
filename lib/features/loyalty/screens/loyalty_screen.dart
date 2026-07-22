@@ -116,7 +116,8 @@ class LoyaltyScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           // Progress bar
-          Column(
+          if (state.hasNextLevelInfo)
+            Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../auth/bloc/auth_bloc.dart';
 import '../../navigation/bloc/navigation_bloc.dart';
 import '../../navigation/bloc/navigation_event.dart';
 import '../../navigation/bloc/navigation_state.dart';
@@ -24,13 +25,16 @@ class MainNavigationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Карточка пользователя из 1С, полученная после подтверждения кода.
+    final user = context.read<AuthBloc>().state.user;
+
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => NavigationBloc()),
-        BlocProvider(create: (_) => HomeBloc()),
-        BlocProvider(create: (_) => LoyaltyBloc()),
+        BlocProvider(create: (_) => HomeBloc(user: user)),
+        BlocProvider(create: (_) => LoyaltyBloc(user: user)),
         BlocProvider(create: (_) => ShopBloc()),
-        BlocProvider(create: (_) => ProfileBloc()),
+        BlocProvider(create: (_) => ProfileBloc(user: user)),
       ],
       child: BlocBuilder<NavigationBloc, NavigationState>(
         builder: (context, navState) {

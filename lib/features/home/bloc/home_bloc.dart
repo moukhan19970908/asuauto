@@ -1,21 +1,28 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../auth/data/user_model.dart';
 import 'home_event.dart';
 import 'home_state.dart';
 
 class HomeBloc extends Bloc<HomeEvent, HomeState> {
-  HomeBloc() : super(const HomeState()) {
+  final UserModel? user;
+
+  HomeBloc({this.user}) : super(const HomeState()) {
     on<HomeLoaded>(_onLoaded);
     add(HomeLoaded());
   }
 
   Future<void> _onLoaded(HomeLoaded event, Emitter<HomeState> emit) async {
-    await Future.delayed(const Duration(milliseconds: 600));
+    final user = this.user;
+    final cashback = user != null ? '${user.cashbackPercent}%' : state.cashback;
+
     emit(state.copyWith(
       isLoading: false,
-      balance: 15000,
-      cashback: '1%',
+      balance: user?.balance ?? 0,
+      cashback: cashback,
       alertMessage:
-          'Уровень кэшбэка баллов. 1% кэшбэк будет начислен после проверки заказа.',
+          'Уровень кэшбэка баллов. $cashback кэшбэк будет начислен после проверки заказа.',
+      // Акции в /checkUser не приходят — нужен отдельный метод 1С.
       specialOffers: const [
         SpecialOffer(
           title: 'Замена масла -50%',
