@@ -10,7 +10,6 @@ import '../../theme/bloc/theme_event.dart';
 import '../../theme/bloc/theme_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_logo.dart';
-import '../../auth/screens/register_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -58,22 +57,35 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 14),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  state.name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    state.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  state.phone,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    state.phone,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (state.level.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '${state.level} · кэшбэк ${state.cashbackPercent}%',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
@@ -296,11 +308,8 @@ class ProfileScreen extends StatelessWidget {
   }
 
   void _logout(BuildContext context) {
+    // Экран регистрации покажет AuthGate, как только статус сменится.
     context.read<AuthBloc>().add(LoggedOut());
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const RegisterScreen()),
-      (route) => false,
-    );
   }
 }
 

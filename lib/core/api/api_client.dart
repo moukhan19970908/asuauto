@@ -7,17 +7,12 @@ import 'package:http/http.dart' as http;
 import 'api_config.dart';
 import 'api_exception.dart';
 
-/// Тонкая обёртка над http: базовый адрес, Basic Auth и разбор ошибок
+/// Тонкая обёртка над http: базовый адрес и разбор ошибок
 /// в [ApiException] с понятным пользователю текстом.
 class ApiClient {
   final http.Client _client;
 
   ApiClient({http.Client? client}) : _client = client ?? http.Client();
-
-  String get _authHeader {
-    final raw = '${ApiConfig.basicAuthLogin}:${ApiConfig.basicAuthPassword}';
-    return 'Basic ${base64Encode(utf8.encode(raw))}';
-  }
 
   /// GET к [path] (например `/checkUser`) с параметрами [query].
   /// Возвращает разобранный JSON-объект.
@@ -31,10 +26,7 @@ class ApiClient {
     http.Response response;
     try {
       response = await _client
-          .get(uri, headers: {
-            'Authorization': _authHeader,
-            'Accept': 'application/json',
-          })
+          .get(uri, headers: {'Accept': 'application/json'})
           .timeout(ApiConfig.timeout);
     } on TimeoutException {
       throw const ApiException('Сервер не отвечает. Попробуйте ещё раз.');

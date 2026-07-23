@@ -19,6 +19,10 @@ class ProfileState extends Equatable {
   final String name;
   final String phone;
   final int balance;
+
+  /// Название уровня как его прислала 1С, например «Свыше 0 (1%)».
+  final String level;
+  final int cashbackPercent;
   final List<Transaction> transactions;
 
   const ProfileState({
@@ -26,6 +30,8 @@ class ProfileState extends Equatable {
     this.name = '',
     this.phone = '',
     this.balance = 0,
+    this.level = '',
+    this.cashbackPercent = 0,
     this.transactions = const [],
   });
 
@@ -34,6 +40,8 @@ class ProfileState extends Equatable {
     String? name,
     String? phone,
     int? balance,
+    String? level,
+    int? cashbackPercent,
     List<Transaction>? transactions,
   }) {
     return ProfileState(
@@ -41,6 +49,8 @@ class ProfileState extends Equatable {
       name: name ?? this.name,
       phone: phone ?? this.phone,
       balance: balance ?? this.balance,
+      level: level ?? this.level,
+      cashbackPercent: cashbackPercent ?? this.cashbackPercent,
       transactions: transactions ?? this.transactions,
     );
   }
@@ -57,5 +67,5 @@ class ProfileState extends Equatable {
 
   @override
   List<Object?> get props =>
-      [isLoading, name, phone, balance, transactions];
+      [isLoading, name, phone, balance, level, cashbackPercent, transactions];
 }

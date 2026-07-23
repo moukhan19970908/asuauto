@@ -26,6 +26,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       name: user.name,
       phone: formatPhoneForDisplay(user.phone),
       balance: user.balance,
+      level: user.level,
+      cashbackPercent: user.cashbackPercent,
       // История операций в /checkUser не приходит — нужен отдельный
       // метод 1С. До тех пор список пустой.
       transactions: const [],

@@ -13,11 +13,29 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({AuthRepository? repository})
       : _repository = repository ?? AuthRepository(),
         super(const AuthState()) {
+    on<AppStarted>(_onAppStarted);
     on<RegisterSubmitted>(_onRegister);
     on<OtpSubmitted>(_onOtpSubmit);
     on<ResendOtp>(_onResendOtp);
     on<OtpTimerTick>(_onTimerTick);
     on<LoggedOut>(_onLoggedOut);
+  }
+
+  Future<void> _onAppStarted(
+      AppStarted event, Emitter<AuthState> emit) async {
+    final user = await _repository.cachedUser();
+    if (user == null) {
+      emit(state.copyWith(status: AuthStatus.unauthenticated));
+      return;
+    }
+
+    // Сессия есть — пускаем сразу внутрь на сохранённых данных.
+    emit(state.copyWith(
+      status: AuthStatus.success,
+      user: user,
+      name: user.name,
+      phone: user.phone,
+    ));
   }
 
   Future<void> _onRegister(
@@ -75,9 +93,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(state.copyWith(otpTimerSeconds: event.secondsRemaining));
   }
 
-  void _onLoggedOut(LoggedOut event, Emitter<AuthState> emit) {
+  Future<void> _onLoggedOut(LoggedOut event, Emitter<AuthState> emit) async {
     _otpTimer?.cancel();
-    emit(const AuthState());
+    await _repository.clearCachedUser();
+    emit(const AuthState(status: AuthStatus.unauthenticated));
   }
 
   void _startTimer() {

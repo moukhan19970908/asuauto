@@ -6,6 +6,9 @@ abstract class AuthEvent extends Equatable {
   List<Object?> get props => [];
 }
 
+/// Старт приложения: пробуем поднять сессию из локального хранилища.
+class AppStarted extends AuthEvent {}
+
 class RegisterSubmitted extends AuthEvent {
   final String name;
   final String phone;

@@ -5,6 +5,7 @@ import '../bloc/home_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/balance_card.dart';
+import '../widgets/kaspi_banner.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -119,9 +120,13 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          // Витрина в Kaspi — первое спецпредложение в списке.
+          const KaspiBanner(),
+          const SizedBox(height: 12),
           ...state.specialOffers.map(
             (offer) => _OfferCard(offer: offer),
           ),
+          const SizedBox(height: 8),
         ],
       ),
     );

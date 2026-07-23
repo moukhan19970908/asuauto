@@ -2,7 +2,16 @@ import 'package:equatable/equatable.dart';
 
 import '../data/user_model.dart';
 
-enum AuthStatus { initial, loading, otpSent, success, failure }
+/// [unknown] — ещё не знаем, есть ли сохранённая сессия (стартовый сплэш).
+/// [unauthenticated] — сохранённой сессии нет, показываем регистрацию.
+enum AuthStatus {
+  unknown,
+  unauthenticated,
+  loading,
+  otpSent,
+  success,
+  failure,
+}
 
 class AuthState extends Equatable {
   final AuthStatus status;
@@ -15,7 +24,7 @@ class AuthState extends Equatable {
   final UserModel? user;
 
   const AuthState({
-    this.status = AuthStatus.initial,
+    this.status = AuthStatus.unknown,
     this.name = '',
     this.phone = '',
     this.errorMessage,

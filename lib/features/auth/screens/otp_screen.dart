@@ -5,7 +5,6 @@ import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_logo.dart';
-import '../../navigation/screens/main_navigation_screen.dart';
 
 class OtpScreen extends StatefulWidget {
   const OtpScreen({super.key});
@@ -58,10 +57,9 @@ class _OtpScreenState extends State<OtpScreen> {
           previous.status != AuthStatus.success &&
           current.status == AuthStatus.success,
       listener: (context, state) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-          (route) => false,
-        );
+        // Главный экран показывает AuthGate по статусу авторизации,
+        // поэтому здесь достаточно свернуть стек к корню.
+        Navigator.of(context).popUntil((route) => route.isFirst);
       },
       builder: (context, state) {
         final isLoading = state.status == AuthStatus.loading;
