@@ -1,0 +1,216 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:asuauto/core/api/api_client.dart';
+import 'package:asuauto/features/auth/bloc/auth_bloc.dart';
+import 'package:asuauto/features/auth/bloc/auth_event.dart';
+import 'package:asuauto/features/auth/bloc/auth_state.dart';
+import 'package:asuauto/features/auth/data/auth_repository.dart';
+
+http.Response _json(Object body, int status) => http.Response.bytes(
+      utf8.encode(jsonEncode(body)),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
+
+AuthBloc _bloc(http.Client client) =>
+    AuthBloc(repository: AuthRepository(api: ApiClient(client: client)));
+
+void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('успешный путь: sendOtp → verifyOtp → createUser → success', () async {
+    final paths = <String>[];
+    Map<String, dynamic>? createBody;
+
+    final mock = MockClient((request) async {
+      paths.add(request.url.path);
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (request.url.path.endsWith('/sendOtp')) {
+        expect(body['phone'], '77771112233'); // цифры с кодом страны
+        return _json({
+          'status': 'sent',
+          'phone': '77771112233',
+          'expiresIn': 300,
+          'idMessage': '3EB0'
+        }, 200);
+      }
+      if (request.url.path.endsWith('/verifyOtp')) {
+        expect(body['phone'], '77771112233');
+        expect(body['code'], '0265');
+        return _json({'status': 'verified', 'phone': '77771112233'}, 200);
+      }
+      if (request.url.path.endsWith('/createUser')) {
+        createBody = body;
+        return _json({'clientId': 'abc-123'}, 200);
+      }
+      return _json({'error': 'unexpected'}, 500);
+    });
+
+    final bloc = _bloc(mock);
+
+    bloc.add(const SendOtpSubmitted(
+      name: 'Иван',
+      phone: '+7 (777) 111-22-33',
+      carName: 'Toyota Camry',
+      vinCode: 'JT1234567890',
+    ));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+
+    bloc.add(const VerifyOtpSubmitted('0265'));
+    final done =
+        await bloc.stream.firstWhere((s) => s.status == AuthStatus.success);
+
+    // createUser вызван один раз, с данными формы; VIN — в верхнем регистре.
+    expect(paths.where((p) => p.endsWith('/createUser')).length, 1);
+    expect(createBody!['name'], 'Иван');
+    expect(createBody!['phone'], '77771112233');
+    expect(createBody!['car_name'], 'Toyota Camry');
+    expect(createBody!['vin_code'], 'JT1234567890');
+    expect(done.user!.id, 'abc-123');
+
+    await bloc.close();
+  });
+
+  test('createUser не отправляет пустые car_name/vin_code', () async {
+    Map<String, dynamic>? createBody;
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/sendOtp')) {
+        return _json({'status': 'sent', 'phone': '77771112233', 'expiresIn': 300}, 200);
+      }
+      if (request.url.path.endsWith('/verifyOtp')) {
+        return _json({'status': 'verified', 'phone': '77771112233'}, 200);
+      }
+      createBody = jsonDecode(request.body) as Map<String, dynamic>;
+      return _json({'clientId': 'x'}, 200);
+    });
+
+    final bloc = _bloc(mock);
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+    bloc.add(const VerifyOtpSubmitted('0265'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.success);
+
+    expect(createBody!.containsKey('car_name'), isFalse);
+    expect(createBody!.containsKey('vin_code'), isFalse);
+
+    await bloc.close();
+  });
+
+  test('неверный код: ошибка и остаток попыток, createUser не зовётся',
+      () async {
+    var createCalls = 0;
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/sendOtp')) {
+        return _json({'status': 'sent', 'phone': '77771112233', 'expiresIn': 300}, 200);
+      }
+      if (request.url.path.endsWith('/verifyOtp')) {
+        return _json({'error': 'Неверный код', 'attemptsLeft': 3}, 400);
+      }
+      createCalls++;
+      return _json({'clientId': 'x'}, 200);
+    });
+
+    final bloc = _bloc(mock);
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+
+    bloc.add(const VerifyOtpSubmitted('0000'));
+    final s = await bloc.stream.firstWhere(
+        (s) => s.status == AuthStatus.otpSent && s.errorMessage != null);
+
+    expect(s.errorMessage, 'Неверный код');
+    expect(s.attemptsLeft, 3);
+    expect(s.status, AuthStatus.otpSent);
+    expect(createCalls, 0);
+
+    await bloc.close();
+  });
+
+  test('истёкший код: codeExpired и разблокировка повторной отправки',
+      () async {
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/sendOtp')) {
+        return _json({'status': 'sent', 'phone': '77771112233', 'expiresIn': 300}, 200);
+      }
+      return _json(
+          {'error': 'Код не найден или истёк, запросите новый'}, 400);
+    });
+
+    final bloc = _bloc(mock);
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+
+    bloc.add(const VerifyOtpSubmitted('0265'));
+    final s = await bloc.stream.firstWhere((s) => s.codeExpired);
+
+    expect(s.status, AuthStatus.otpSent);
+    expect(s.codeExpired, isTrue);
+    expect(s.otpTimerSeconds, 0); // можно отправлять повторно
+    expect(s.errorMessage, contains('истёк'));
+
+    await bloc.close();
+  });
+
+  test('429 на sendOtp: остаёмся на экране кода, таймер = retryAfter',
+      () async {
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/sendOtp')) {
+        return _json(
+            {'error': 'Код уже отправлен, попробуйте позже', 'retryAfter': 42},
+            429);
+      }
+      return _json({'error': 'unexpected'}, 500);
+    });
+
+    final bloc = _bloc(mock);
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    final s =
+        await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+
+    expect(s.errorMessage, 'Код уже отправлен, попробуйте позже');
+    expect(s.otpTimerSeconds, 42);
+
+    await bloc.close();
+  });
+
+  test('403 на createUser: назад к вводу кода, нужен новый код, без ретрая',
+      () async {
+    var createCalls = 0;
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/sendOtp')) {
+        return _json({'status': 'sent', 'phone': '77771112233', 'expiresIn': 300}, 200);
+      }
+      if (request.url.path.endsWith('/verifyOtp')) {
+        return _json({'status': 'verified', 'phone': '77771112233'}, 200);
+      }
+      createCalls++;
+      return _json({
+        'error':
+            'Номер не подтверждён. Запросите код через /api/sendOtp и подтвердите его'
+      }, 403);
+    });
+
+    final bloc = _bloc(mock);
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+
+    bloc.add(const VerifyOtpSubmitted('0265'));
+    final s = await bloc.stream.firstWhere((s) => s.codeExpired);
+
+    expect(s.status, AuthStatus.otpSent);
+    expect(s.codeExpired, isTrue); // подтверждение израсходовано → новый код
+    expect(s.user, isNull);
+    expect(s.canRetryCreate, isFalse); // createUser не ретраится автоматически
+    expect(createCalls, 1);
+
+    await bloc.close();
+  });
+}

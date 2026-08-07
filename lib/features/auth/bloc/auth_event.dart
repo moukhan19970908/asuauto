@@ -9,34 +9,51 @@ abstract class AuthEvent extends Equatable {
 /// Старт приложения: пробуем поднять сессию из локального хранилища.
 class AppStarted extends AuthEvent {}
 
-class RegisterSubmitted extends AuthEvent {
+/// Экран 1 «Продолжить»: первичная отправка кода. Данные формы сохраняются
+/// в стейте — они понадобятся для `createUser` после подтверждения.
+class SendOtpSubmitted extends AuthEvent {
   final String name;
   final String phone;
+  final String carName;
+  final String vinCode;
 
-  const RegisterSubmitted({required this.name, required this.phone});
-
-  @override
-  List<Object?> get props => [name, phone];
-}
-
-class OtpSubmitted extends AuthEvent {
-  final String otp;
-
-  const OtpSubmitted({required this.otp});
+  const SendOtpSubmitted({
+    required this.name,
+    required this.phone,
+    this.carName = '',
+    this.vinCode = '',
+  });
 
   @override
-  List<Object?> get props => [otp];
+  List<Object?> get props => [name, phone, carName, vinCode];
 }
 
-class ResendOtp extends AuthEvent {}
+/// Экран 2: повторная отправка кода (тот же `/sendOtp`, по сохранённому номеру).
+class ResendOtpRequested extends AuthEvent {}
 
+/// Экран 2 «Подтвердить»: проверка кода и — при успехе — создание клиента.
+class VerifyOtpSubmitted extends AuthEvent {
+  final String code;
+
+  const VerifyOtpSubmitted(this.code);
+
+  @override
+  List<Object?> get props => [code];
+}
+
+/// Повторная попытка `createUser` без повторного ввода кода (ретрай по 504).
+class CreateUserRequested extends AuthEvent {}
+
+/// Тик общего таймера: [resendSeconds] — до повторной отправки,
+/// [expirySeconds] — до истечения кода.
 class OtpTimerTick extends AuthEvent {
-  final int secondsRemaining;
+  final int resendSeconds;
+  final int expirySeconds;
 
-  const OtpTimerTick(this.secondsRemaining);
+  const OtpTimerTick(this.resendSeconds, this.expirySeconds);
 
   @override
-  List<Object?> get props => [secondsRemaining];
+  List<Object?> get props => [resendSeconds, expirySeconds];
 }
 
 class LoggedOut extends AuthEvent {}

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_logo_image.dart';
+import '../../../core/widgets/auth_title.dart';
 import '../../navigation/screens/main_navigation_screen.dart';
 
 class CitySelectScreen extends StatefulWidget {
@@ -41,20 +43,11 @@ class _CitySelectScreenState extends State<CitySelectScreen> {
                       child: const Icon(Icons.arrow_back_ios, size: 20),
                     ),
                   ),
-                  Image.asset('assets/images/logo.png', height: 28),
+                  const AppLogoImage(height: 34),
                 ],
               ),
               const SizedBox(height: 40),
-              const Text(
-                'ВЫБЕРИТЕ ГОРОД',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                  letterSpacing: 1.5,
-                ),
-              ),
+              const AuthTitle('ВЫБЕРИТЕ ГОРОД'),
               const SizedBox(height: 10),
               Text(
                 'Покажем актуальные объявления\nи цены в вашем регионе',
@@ -91,7 +84,7 @@ class _CitySelectScreenState extends State<CitySelectScreen> {
                         borderRadius: BorderRadius.circular(12),
                         border: isSelected
                             ? Border.all(
-                                color: const Color(0xFF2874A6), width: 1.5)
+                                color: AppColors.secondary, width: 1.5)
                             : null,
                       ),
                       child: Text(
@@ -100,7 +93,7 @@ class _CitySelectScreenState extends State<CitySelectScreen> {
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: isSelected
-                              ? const Color(0xFF2874A6)
+                              ? AppColors.secondary
                               : const Color(0xFF1A1A1A),
                         ),
                       ),
@@ -111,18 +104,6 @@ class _CitySelectScreenState extends State<CitySelectScreen> {
               const Spacer(),
               ElevatedButton(
                 onPressed: _done,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2874A6),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
                 child: const Text('Готово'),
               ),
               const SizedBox(height: 32),

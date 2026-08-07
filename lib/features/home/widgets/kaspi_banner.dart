@@ -16,7 +16,9 @@ class KaspiBanner extends StatelessWidget {
 
   const KaspiBanner({super.key});
 
-  Future<void> _open(BuildContext context) async {
+  /// Открывает витрину Kaspi. Используется и баннером, и карточкой
+  /// «Магазин моторное масло» на главной.
+  static Future<void> open(BuildContext context) async {
     // Сначала пробуем приложение Kaspi.kz, если оно установлено,
     // иначе система откроет витрину в браузере.
     bool opened;
@@ -44,7 +46,7 @@ class KaspiBanner extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => _open(context),
+        onTap: () => open(context),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(

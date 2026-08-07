@@ -8,8 +8,6 @@ import '../../home/bloc/home_bloc.dart';
 import '../../home/screens/home_screen.dart';
 import '../../loyalty/bloc/loyalty_bloc.dart';
 import '../../loyalty/screens/loyalty_screen.dart';
-import '../../shop/bloc/shop_bloc.dart';
-import '../../shop/screens/shop_screen.dart';
 import '../../profile/bloc/profile_bloc.dart';
 import '../../profile/screens/profile_screen.dart';
 
@@ -19,7 +17,6 @@ class MainNavigationScreen extends StatelessWidget {
   static const List<Widget> _screens = [
     HomeScreen(),
     LoyaltyScreen(),
-    ShopScreen(),
     ProfileScreen(),
   ];
 
@@ -33,7 +30,6 @@ class MainNavigationScreen extends StatelessWidget {
         BlocProvider(create: (_) => NavigationBloc()),
         BlocProvider(create: (_) => HomeBloc(user: user)),
         BlocProvider(create: (_) => LoyaltyBloc(user: user)),
-        BlocProvider(create: (_) => ShopBloc()),
         BlocProvider(create: (_) => ProfileBloc(user: user)),
       ],
       child: BlocBuilder<NavigationBloc, NavigationState>(
@@ -57,11 +53,6 @@ class MainNavigationScreen extends StatelessWidget {
                   icon: Icon(Icons.qr_code_outlined),
                   activeIcon: Icon(Icons.qr_code),
                   label: 'Получить QR',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.shopping_bag_outlined),
-                  activeIcon: Icon(Icons.shopping_bag),
-                  label: 'Магазин',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.person_outline),

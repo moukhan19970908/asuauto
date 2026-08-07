@@ -1,32 +1,46 @@
-/// Приводит телефон, введённый пользователем, к формату 1С: 11 цифр
-/// без плюса и разделителей, например `77771112233`.
+/// Только цифры номера с кодом страны — формат OTP-эндпоинтов
+/// (`/sendOtp`, `/verifyOtp`, `/createUser`), например `77771112233`.
+/// В отличие от [normalizePhone] ведущую 7 НЕ меняет на 8.
+String phoneDigits(String input) => input.replaceAll(RegExp(r'\D'), '');
+
+/// Валиден ли номер для OTP-эндпоинтов: 10–16 цифр.
+bool isValidOtpPhone(String input) {
+  final len = phoneDigits(input).length;
+  return len >= 10 && len <= 16;
+}
+
+/// Приводит телефон, введённый пользователем, к формату API: 11 цифр
+/// с ведущей `8`, например `87771229812`.
 ///
-/// Принимает `+7 777 111 22 33`, `8 777 111 22 33`, `7771112233`.
+/// Принимает `+7 777 122 98 12`, `8 777 122 98 12`, `7771229812`.
+/// Код страны (7) заменяется на 8 — этого ждёт шлюз 1С.
 /// Возвращает null, если номер не похож на казахстанский.
 String? normalizePhone(String input) {
   var digits = input.replaceAll(RegExp(r'\D'), '');
 
-  // 8 777... -> 7 777...
-  if (digits.length == 11 && digits.startsWith('8')) {
-    digits = '7${digits.substring(1)}';
-  }
-
-  // 777 111 22 33 без кода страны
+  // 777 122 98 12 без кода страны -> дополняем ведущей 8.
   if (digits.length == 10) {
-    digits = '7$digits';
+    digits = '8$digits';
   }
 
-  if (digits.length != 11 || !digits.startsWith('7')) {
+  // Ведущая 7 (страна) -> 8, как требует бэк.
+  if (digits.length == 11 && digits.startsWith('7')) {
+    digits = '8${digits.substring(1)}';
+  }
+
+  if (digits.length != 11 || !digits.startsWith('8')) {
     return null;
   }
   return digits;
 }
 
-/// Форматирует 11 цифр в вид `+7 (777) 111-22-33` для показа на экране.
-/// Если номер не в ожидаемом формате, возвращает исходную строку.
+/// Форматирует телефон для показа на экране как `+7 (777) 122-98-12`.
+/// Берёт последние 10 цифр, поэтому не зависит от того, пришёл номер
+/// с ведущей 7 или 8. Если цифр меньше 10 — возвращает исходную строку.
 String formatPhoneForDisplay(String phone) {
   final digits = phone.replaceAll(RegExp(r'\D'), '');
-  if (digits.length != 11) return phone;
-  return '+${digits[0]} (${digits.substring(1, 4)}) '
-      '${digits.substring(4, 7)}-${digits.substring(7, 9)}-${digits.substring(9)}';
+  if (digits.length < 10) return phone;
+  final local = digits.substring(digits.length - 10);
+  return '+7 (${local.substring(0, 3)}) '
+      '${local.substring(3, 6)}-${local.substring(6, 8)}-${local.substring(8)}';
 }

@@ -48,7 +48,7 @@ class AppTheme {
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
+            backgroundColor: AppColors.secondary,
             foregroundColor: AppColors.white,
             disabledBackgroundColor: AppColors.lightBorder,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -118,7 +118,7 @@ class AppTheme {
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
+            backgroundColor: AppColors.secondary,
             foregroundColor: AppColors.white,
             disabledBackgroundColor: AppColors.darkBorder,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

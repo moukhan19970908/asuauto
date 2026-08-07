@@ -3,8 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/home_bloc.dart';
 import '../bloc/home_state.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/balance_card.dart';
+import '../../../core/widgets/location_selector.dart';
+import '../../loyalty/screens/cashback_levels_screen.dart';
+import '../../profile/screens/purchase_history_screen.dart';
+import '../widgets/cashback_level_card.dart';
 import '../widgets/kaspi_banner.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -17,12 +20,17 @@ class HomeScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
-            title: const AppLogo(),
+            titleSpacing: 16,
+            title: const Align(
+              alignment: Alignment.centerLeft,
+              child: LocationSelector(),
+            ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.search),
+                icon: const Icon(Icons.notifications_none),
                 onPressed: () {},
               ),
+              const SizedBox(width: 4),
             ],
           ),
           body: state.isLoading
@@ -41,87 +49,93 @@ class HomeScreen extends StatelessWidget {
         children: [
           BalanceCard(
             balance: state.balance,
-            cashback: state.cashback,
+            cashback: state.cashbackText,
             actionLabel: 'История',
-            onAction: () {},
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const PurchaseHistoryScreen(),
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          // Alert banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border:
-                  Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+          // Уровень кэшбэка
+          CashbackLevelCard(
+            cashbackPercent: state.cashbackPercent,
+            statusLabel: state.statusLabel,
+            spent: state.spentToNextLevel,
+            threshold: state.nextLevelThreshold,
+            nextPercent: state.nextLevelPercent,
+            hasNextLevel: state.hasNextLevel,
+            progress: state.levelProgress,
+            onDetails: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const CashbackLevelsScreen(),
+              ),
             ),
+          ),
+          const SizedBox(height: 16),
+          // Quick action buttons. IntrinsicHeight ограничивает высоту Row,
+          // чтобы stretch выровнял карточки, а не растянул их до бесконечности.
+          IntrinsicHeight(
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.close,
-                    size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    state.alertMessage,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
+                  child: _ActionCard(
+                    icon: Icons.oil_barrel_outlined,
+                    title: 'Магазин\nмоторное масло',
+                    subtitle: 'Большой выбор масел для любых авто',
+                    onTap: () => KaspiBanner.open(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.car_repair,
+                    title: 'Наши услуги\nи сервисы',
+                    subtitle: 'Сервис и услуга Asu Auto',
+                    onTap: () {},
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          // Quick action buttons
-          Row(
-            children: [
-              Expanded(
-                child: _ActionCard(
-                  icon: Icons.build_outlined,
-                  title: 'Записи на сервис',
-                  subtitle: 'Запись на любой вид обслуживания',
-                  onTap: () {},
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _ActionCard(
-                  icon: Icons.inventory_2_outlined,
-                  title: 'Запасти на сервис',
-                  subtitle: 'Оформить запчасти для вашего авто',
-                  onTap: () {},
-                ),
-              ),
-            ],
-          ),
+          // Витрина в Kaspi.
+          const KaspiBanner(),
           const SizedBox(height: 20),
           // Special offers header
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Спецпредложения',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontSize: 16),
+              Flexible(
+                child: Text(
+                  'Спецпредложения',
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
               ),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: () {},
-                child: Text(
-                  'Все >',
-                  style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600),
+                child: Row(
+                  children: const [
+                    Text(
+                      'Все',
+                      style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700),
+                    ),
+                    Icon(Icons.chevron_right,
+                        color: AppColors.primary, size: 20),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          // Витрина в Kaspi — первое спецпредложение в списке.
-          const KaspiBanner(),
           const SizedBox(height: 12),
           ...state.specialOffers.map(
             (offer) => _OfferCard(offer: offer),
@@ -151,13 +165,13 @@ class _ActionCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -166,27 +180,20 @@ class _ActionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 22),
-            ),
-            const SizedBox(height: 10),
+            Icon(icon, color: AppColors.primary, size: 30),
+            const SizedBox(height: 12),
             Text(
               title,
               style: const TextStyle(
-                  fontWeight: FontWeight.w700, fontSize: 13),
+                  fontWeight: FontWeight.w700, fontSize: 15, height: 1.2),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               subtitle,
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
-                  ?.copyWith(fontSize: 11),
+                  ?.copyWith(fontSize: 12),
             ),
           ],
         ),
@@ -204,36 +211,26 @@ class _OfferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      height: 130,
+      height: 140,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
+          colors: [Color(0xFFE23B36), Color(0xFFB01F1B)],
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Car silhouette placeholder
+          // Силуэт авто справа (пока без фотоассета).
           Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              width: 160,
-              height: 100,
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(12),
-                  bottomRight: Radius.circular(12),
-                ),
-                color: AppColors.primary.withValues(alpha: 0.15),
-              ),
-              child: const Icon(
-                Icons.directions_car,
-                color: AppColors.primary,
-                size: 60,
-              ),
+            right: -20,
+            bottom: -10,
+            child: Icon(
+              Icons.directions_car,
+              color: AppColors.white.withValues(alpha: 0.18),
+              size: 150,
             ),
           ),
           Padding(
@@ -243,34 +240,38 @@ class _OfferCard extends StatelessWidget {
               children: [
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text(
                     'Акция',
                     style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600),
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const Spacer(),
                 Text(
                   offer.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   offer.description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppColors.white.withValues(alpha: 0.7),
-                    fontSize: 11,
+                    color: AppColors.white.withValues(alpha: 0.85),
+                    fontSize: 13,
                   ),
                 ),
               ],

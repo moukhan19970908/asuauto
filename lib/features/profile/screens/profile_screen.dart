@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/profile_bloc.dart';
 import '../bloc/profile_state.dart';
@@ -9,24 +8,42 @@ import '../../theme/bloc/theme_bloc.dart';
 import '../../theme/bloc/theme_event.dart';
 import '../../theme/bloc/theme_state.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/app_logo.dart';
+import '../../../core/utils/phone_utils.dart';
+import '../../../core/widgets/location_selector.dart';
+import '../bloc/cars_bloc.dart';
+import '../widgets/my_cars_section.dart';
+import '../widgets/transaction_tile.dart';
+import 'purchase_history_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final phone = context.read<AuthBloc>().state.user?.phone ?? '';
+    return BlocProvider(
+      create: (_) => CarsBloc(phone: phone),
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return BlocBuilder<ProfileBloc, ProfileState>(
       builder: (context, state) {
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
-            title: const AppLogo(),
+            titleSpacing: 16,
+            title: const Align(
+              alignment: Alignment.centerLeft,
+              child: LocationSelector(),
+            ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.search),
+                icon: const Icon(Icons.notifications_none),
                 onPressed: () {},
               ),
+              const SizedBox(width: 4),
             ],
           ),
           body: state.isLoading
@@ -65,25 +82,18 @@ class ProfileScreen extends StatelessWidget {
                     state.name,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 16,
+                      fontSize: 17,
+                      color: AppColors.primary,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
-                    state.phone,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    formatPhoneForDisplay(state.phone),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(fontSize: 15),
                   ),
-                  if (state.level.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '${state.level} · кэшбэк ${state.cashbackPercent}%',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -94,7 +104,14 @@ class ProfileScreen extends StatelessWidget {
         _buildBalanceCard(context, state),
         const SizedBox(height: 20),
         // Transaction history
-        _buildSectionHeader(context, 'История покупок', 'Все операции'),
+        _buildSectionHeader(
+          context,
+          'История покупок',
+          'Все операции',
+          onAction: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PurchaseHistoryScreen()),
+          ),
+        ),
         const SizedBox(height: 12),
         if (state.transactions.isEmpty)
           Padding(
@@ -105,9 +122,12 @@ class ProfileScreen extends StatelessWidget {
             ),
           )
         else
-          ...state.transactions.map(
-            (t) => _TransactionItem(transaction: t),
-          ),
+          // В профиле — только последняя покупка. Весь список открывается
+          // по «Все операции».
+          TransactionTile(transaction: state.transactions.first),
+        const SizedBox(height: 20),
+        // Мои машины
+        const MyCarsSection(),
         const SizedBox(height: 20),
         // Settings
         _buildSectionHeader(context, 'Настройки', null),
@@ -146,79 +166,60 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Widget _buildBalanceCard(BuildContext context, ProfileState state) {
-    final balance = state.balance;
-    final formattedBalance = _formatBalance(balance);
+    const navyTop = Color(0xFF264A72);
+    const navyBottom = Color(0xFF1B3556);
+    const labelColor = Color(0xFFA9BFD8);
     return Container(
-      height: 110,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE31E24), Color(0xFFB01419)],
+          colors: [navyTop, navyBottom],
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
+          // Крупный красный водяной знак ASU справа.
           Positioned(
-            right: -10,
-            bottom: -12,
+            right: -24,
+            top: 18,
             child: Text(
               'ASU',
               style: TextStyle(
-                color: AppColors.white.withValues(alpha: 0.15),
-                fontSize: 70,
+                color: AppColors.primary.withValues(alpha: 0.92),
+                fontSize: 96,
                 fontWeight: FontWeight.w900,
                 fontStyle: FontStyle.italic,
+                letterSpacing: -4,
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Суммарный баланс',
+                const Text(
+                  'Бонусный баланс',
                   style: TextStyle(
-                    color: AppColors.white.withValues(alpha: 0.8),
-                    fontSize: 12,
+                    color: labelColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
-                  '$formattedBalance ₸',
+                  '${_formatBalance(state.balance)}₸',
                   style: const TextStyle(
                     color: AppColors.white,
-                    fontSize: 24,
+                    fontSize: 30,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: balance.toString()));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Скопировано!')),
-                    );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AppColors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Скопировать',
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 40),
               ],
             ),
           ),
@@ -228,7 +229,8 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Widget _buildSectionHeader(
-      BuildContext context, String title, String? actionLabel) {
+      BuildContext context, String title, String? actionLabel,
+      {VoidCallback? onAction}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -239,7 +241,7 @@ class ProfileScreen extends StatelessWidget {
         ),
         if (actionLabel != null)
           GestureDetector(
-            onTap: () {},
+            onTap: onAction ?? () {},
             child: Text(
               actionLabel,
               style: const TextStyle(
@@ -310,72 +312,5 @@ class ProfileScreen extends StatelessWidget {
   void _logout(BuildContext context) {
     // Экран регистрации покажет AuthGate, как только статус сменится.
     context.read<AuthBloc>().add(LoggedOut());
-  }
-}
-
-class _TransactionItem extends StatelessWidget {
-  final dynamic transaction;
-
-  const _TransactionItem({required this.transaction});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.shopping_bag_outlined,
-                color: AppColors.primary, size: 18),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  transaction.title,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  transaction.date,
-                  style:
-                      Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '${transaction.isPositive ? '+' : '-'}${transaction.amount} ₸',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-              color: transaction.isPositive
-                  ? AppColors.successGreen
-                  : AppColors.errorRed,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

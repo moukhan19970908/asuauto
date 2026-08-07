@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/app_logo.dart';
+import '../../../core/utils/phone_utils.dart';
+import '../../../core/widgets/app_logo_image.dart';
+import '../../../core/widgets/auth_title.dart';
 
 class OtpScreen extends StatefulWidget {
   const OtpScreen({super.key});
@@ -31,17 +34,33 @@ class _OtpScreenState extends State<OtpScreen> {
 
   String get _otp => _controllers.map((c) => c.text).join();
 
-  void _submit(BuildContext context) {
-    context.read<AuthBloc>().add(OtpSubmitted(otp: _otp));
+  void _clearInputs({bool focus = true}) {
+    for (final c in _controllers) {
+      c.clear();
+    }
+    if (focus && mounted) _focusNodes[0].requestFocus();
+    setState(() {});
   }
 
-  void _onDigitChanged(int index, String value) {
+  void _submit(BuildContext context) {
+    context.read<AuthBloc>().add(VerifyOtpSubmitted(_otp));
+  }
+
+  void _onDigitChanged(BuildContext context, int index, String value) {
     if (value.length == 1 && index < 3) {
       _focusNodes[index + 1].requestFocus();
     } else if (value.isEmpty && index > 0) {
       _focusNodes[index - 1].requestFocus();
     }
     setState(() {});
+
+    // Автосабмит по заполнении всех 4 цифр.
+    final state = context.read<AuthBloc>().state;
+    if (_otp.length == 4 &&
+        state.status != AuthStatus.loading &&
+        !state.inputLocked) {
+      _submit(context);
+    }
   }
 
   String _formatTime(int seconds) {
@@ -54,15 +73,26 @@ class _OtpScreenState extends State<OtpScreen> {
   Widget build(BuildContext context) {
     return BlocConsumer<AuthBloc, AuthState>(
       listenWhen: (previous, current) =>
-          previous.status != AuthStatus.success &&
-          current.status == AuthStatus.success,
+          // Успех — уходим на главную.
+          (previous.status != AuthStatus.success &&
+              current.status == AuthStatus.success) ||
+          // Вернулись из загрузки на экран кода — значит пришла ошибка,
+          // чистим поля под повторный ввод (кроме блокировки ввода).
+          (previous.status == AuthStatus.loading &&
+              current.status == AuthStatus.otpSent),
       listener: (context, state) {
-        // Главный экран показывает AuthGate по статусу авторизации,
-        // поэтому здесь достаточно свернуть стек к корню.
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        if (state.status == AuthStatus.success) {
+          // AuthGate покажет главный экран по статусу — сворачиваем стек.
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          return;
+        }
+        if (state.status == AuthStatus.otpSent && !state.canRetryCreate) {
+          _clearInputs(focus: !state.inputLocked);
+        }
       },
       builder: (context, state) {
         final isLoading = state.status == AuthStatus.loading;
+        final canResend = !isLoading && state.otpTimerSeconds <= 0;
         return Scaffold(
           body: SafeArea(
             child: Padding(
@@ -78,28 +108,37 @@ class _OtpScreenState extends State<OtpScreen> {
                         child: const Icon(Icons.arrow_back_ios, size: 20),
                       ),
                       const Spacer(),
-                      const AppLogo(fontSize: 22),
+                      const AppLogoImage(height: 34),
                       const Spacer(),
                       const SizedBox(width: 20),
                     ],
                   ),
                   const SizedBox(height: 40),
-                  Text(
-                    'ПРОВЕРКА ЛИЧНОСТИ',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
+                  const AuthTitle('ПРОВЕРКА ЛИЧНОСТИ'),
                   const SizedBox(height: 10),
                   Text(
-                    'Мы отправили 4-значный код на номер ${state.phone}. Введите его ниже.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+                    'Мы отправили 4-значный код на номер '
+                    '${formatPhoneForDisplay(state.phone)}.',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(fontSize: 13),
                   ),
-                  const SizedBox(height: 36),
-                  // OTP boxes
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: isLoading ? null : () => Navigator.of(context).pop(),
+                    child: Text(
+                      'Изменить номер',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.secondary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: AppColors.secondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  // Поля кода
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: List.generate(4, (index) {
@@ -109,9 +148,14 @@ class _OtpScreenState extends State<OtpScreen> {
                         child: TextField(
                           controller: _controllers[index],
                           focusNode: _focusNodes[index],
+                          enabled: !state.inputLocked && !isLoading,
+                          autofocus: index == 0,
                           keyboardType: TextInputType.number,
                           textAlign: TextAlign.center,
                           maxLength: 1,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
@@ -129,7 +173,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                   color: AppColors.primary, width: 2),
                             ),
                           ),
-                          onChanged: (v) => _onDigitChanged(index, v),
+                          onChanged: (v) => _onDigitChanged(context, index, v),
                         ),
                       );
                     }),
@@ -138,50 +182,72 @@ class _OtpScreenState extends State<OtpScreen> {
                     const SizedBox(height: 12),
                     Text(
                       state.errorMessage!,
-                      style:
-                          const TextStyle(color: AppColors.errorRed, fontSize: 13),
+                      style: const TextStyle(
+                          color: AppColors.errorRed, fontSize: 13),
+                    ),
+                  ],
+                  if (state.attemptsLeft != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Осталось попыток: ${state.attemptsLeft}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(fontSize: 13),
                     ),
                   ],
                   const SizedBox(height: 20),
                   Center(
-                    child: state.otpTimerSeconds > 0
-                        ? Text(
-                            _formatTime(state.otpTimerSeconds),
+                    child: canResend
+                        ? GestureDetector(
+                            onTap: () => context
+                                .read<AuthBloc>()
+                                .add(ResendOtpRequested()),
+                            child: Text(
+                              'Отправить код повторно',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.secondary,
+                                decoration: TextDecoration.underline,
+                                decorationColor: AppColors.secondary,
+                              ),
+                            ),
+                          )
+                        : Text(
+                            'Повторная отправка через '
+                            '${_formatTime(state.otpTimerSeconds)}',
                             style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
                               color: Theme.of(context)
                                   .textTheme
                                   .bodySmall
                                   ?.color,
                             ),
-                          )
-                        : GestureDetector(
-                            onTap: () =>
-                                context.read<AuthBloc>().add(ResendOtp()),
-                            child: Text(
-                              'Отправить код повторно',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.primary,
-                                decoration: TextDecoration.underline,
-                                decorationColor: AppColors.primary,
-                              ),
-                            ),
                           ),
                   ),
                   const Spacer(),
-                  ElevatedButton(
-                    onPressed: isLoading ? null : () => _submit(context),
-                    child: isLoading
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 2.5),
-                          )
-                        : const Text('Подтвердить'),
-                  ),
+                  // 504 на createUser — предлагаем повторить без нового кода.
+                  if (state.canRetryCreate)
+                    ElevatedButton(
+                      onPressed: isLoading
+                          ? null
+                          : () => context
+                              .read<AuthBloc>()
+                              .add(CreateUserRequested()),
+                      child: isLoading
+                          ? const _ButtonSpinner()
+                          : const Text('Повторить'),
+                    )
+                  else
+                    ElevatedButton(
+                      onPressed: (isLoading || state.inputLocked)
+                          ? null
+                          : () => _submit(context),
+                      child: isLoading
+                          ? const _ButtonSpinner()
+                          : const Text('Подтвердить'),
+                    ),
                   const SizedBox(height: 32),
                 ],
               ),
@@ -189,6 +255,19 @@ class _OtpScreenState extends State<OtpScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ButtonSpinner extends StatelessWidget {
+  const _ButtonSpinner();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 22,
+      width: 22,
+      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
     );
   }
 }

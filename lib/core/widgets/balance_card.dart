@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
+/// Карточка баланса на главной: тёмно-синий фон, баланс и кэшбэк в две
+/// колонки, водяной знак ASU и красная кнопка «История».
 class BalanceCard extends StatelessWidget {
   final int balance;
   final String cashback;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final String? subtitle;
 
   const BalanceCard({
     super.key,
@@ -14,34 +15,39 @@ class BalanceCard extends StatelessWidget {
     required this.cashback,
     this.actionLabel,
     this.onAction,
-    this.subtitle,
   });
+
+  static const Color _navyTop = Color(0xFF264A72);
+  static const Color _navyBottom = Color(0xFF1B3556);
+  static const Color _label = Color(0xFFA9BFD8);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 130,
+      height: 150,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE31E24), Color(0xFFB01419)],
+          colors: [_navyTop, _navyBottom],
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Decorative ASU text
+          // Водяной знак логотипа.
           Positioned(
-            right: -10,
-            bottom: -12,
+            left: 14,
+            bottom: -10,
             child: Text(
               'ASU',
               style: TextStyle(
-                color: AppColors.white.withValues(alpha: 0.15),
-                fontSize: 80,
+                color: AppColors.primary.withValues(alpha: 0.9),
+                fontSize: 62,
                 fontWeight: FontWeight.w900,
                 fontStyle: FontStyle.italic,
+                letterSpacing: -2,
               ),
             ),
           ),
@@ -50,57 +56,82 @@ class BalanceCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: TextStyle(
-                      color: AppColors.white.withValues(alpha: 0.8),
-                      fontSize: 12,
-                    ),
-                  ),
-                if (subtitle != null) const SizedBox(height: 4),
-                Text(
-                  '${_formatBalance(balance)} ₸',
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Spacer(),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: const [
+                    Text(
+                      'ВАШ БАЛАНС',
+                      style: TextStyle(
+                        color: _label,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    Text(
+                      'КЭШБЭК',
+                      style: TextStyle(
+                        color: _label,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
+                    Text(
+                      '${_formatBalance(balance)}₸',
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      cashback,
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                if (actionLabel != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ElevatedButton(
+                      onPressed: onAction,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.white,
+                        elevation: 0,
+                        // Тема растягивает кнопки на всю ширину — здесь нужна
+                        // компактная кнопка справа.
+                        minimumSize: const Size(0, 40),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 26, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                        ),
                       ),
                       child: Text(
-                        '$cashback кэшбэк',
+                        actionLabel!,
                         style: const TextStyle(
-                          color: AppColors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    if (actionLabel != null)
-                      GestureDetector(
-                        onTap: onAction,
-                        child: Text(
-                          actionLabel!,
-                          style: const TextStyle(
-                            color: AppColors.white,
-                            fontSize: 13,
-                            decoration: TextDecoration.underline,
-                            decorationColor: AppColors.white,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
               ],
             ),
           ),

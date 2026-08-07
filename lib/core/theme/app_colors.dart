@@ -5,6 +5,10 @@ class AppColors {
   static const Color primary = Color(0xFFE31E24);
   static const Color primaryDark = Color(0xFFC41920);
 
+  // Secondary brand (основные кнопки / CTA)
+  static const Color secondary = Color(0xFF2874A6);
+  static const Color secondaryDark = Color(0xFF1F5B82);
+
   // Light theme
   static const Color lightBackground = Color(0xFFF2F2F2);
   static const Color lightSurface = Color(0xFFFFFFFF);

@@ -15,35 +15,71 @@ class SpecialOffer {
 class HomeState extends Equatable {
   final bool isLoading;
   final int balance;
-  final String cashback;
-  final String alertMessage;
+  final int cashbackPercent;
+
+  /// Название текущей ступени, например «базовый».
+  final String statusLabel;
+
+  /// Накопленные траты в счёт следующего уровня.
+  final int spentToNextLevel;
+
+  /// Порог трат для следующего уровня. 0 — уже максимальная ступень.
+  final int nextLevelThreshold;
+  final int nextLevelPercent;
+
   final List<SpecialOffer> specialOffers;
 
   const HomeState({
     this.isLoading = true,
     this.balance = 0,
-    this.cashback = '1%',
-    this.alertMessage = '',
+    this.cashbackPercent = 1,
+    this.statusLabel = 'базовый',
+    this.spentToNextLevel = 0,
+    this.nextLevelThreshold = 0,
+    this.nextLevelPercent = 0,
     this.specialOffers = const [],
   });
+
+  String get cashbackText => '$cashbackPercent%';
+
+  bool get hasNextLevel => nextLevelThreshold > 0;
+
+  double get levelProgress {
+    if (nextLevelThreshold <= 0) return 1.0;
+    return (spentToNextLevel / nextLevelThreshold).clamp(0.0, 1.0);
+  }
 
   HomeState copyWith({
     bool? isLoading,
     int? balance,
-    String? cashback,
-    String? alertMessage,
+    int? cashbackPercent,
+    String? statusLabel,
+    int? spentToNextLevel,
+    int? nextLevelThreshold,
+    int? nextLevelPercent,
     List<SpecialOffer>? specialOffers,
   }) {
     return HomeState(
       isLoading: isLoading ?? this.isLoading,
       balance: balance ?? this.balance,
-      cashback: cashback ?? this.cashback,
-      alertMessage: alertMessage ?? this.alertMessage,
+      cashbackPercent: cashbackPercent ?? this.cashbackPercent,
+      statusLabel: statusLabel ?? this.statusLabel,
+      spentToNextLevel: spentToNextLevel ?? this.spentToNextLevel,
+      nextLevelThreshold: nextLevelThreshold ?? this.nextLevelThreshold,
+      nextLevelPercent: nextLevelPercent ?? this.nextLevelPercent,
       specialOffers: specialOffers ?? this.specialOffers,
     );
   }
 
   @override
-  List<Object?> get props =>
-      [isLoading, balance, cashback, alertMessage, specialOffers];
+  List<Object?> get props => [
+        isLoading,
+        balance,
+        cashbackPercent,
+        statusLabel,
+        spentToNextLevel,
+        nextLevelThreshold,
+        nextLevelPercent,
+        specialOffers,
+      ];
 }

@@ -4,6 +4,10 @@ import '../data/user_model.dart';
 
 /// [unknown] — ещё не знаем, есть ли сохранённая сессия (стартовый сплэш).
 /// [unauthenticated] — сохранённой сессии нет, показываем регистрацию.
+/// [loading] — идёт сетевой запрос (sendOtp/verifyOtp/createUser).
+/// [otpSent] — код отправлен, показываем экран подтверждения.
+/// [success] — клиент создан/сессия поднята, пускаем в приложение.
+/// [failure] — ошибка на экране 1 (отправка кода не удалась).
 enum AuthStatus {
   unknown,
   unauthenticated,
@@ -15,20 +19,50 @@ enum AuthStatus {
 
 class AuthState extends Equatable {
   final AuthStatus status;
+
+  /// Данные формы регистрации, сохраняются между экранами.
   final String name;
-  final String phone;
+  final String phone; // только цифры с кодом страны, напр. 77771112233
+  final String carName;
+  final String vinCode;
+
+  /// Общая ошибка (экран подтверждения / не-полевые ошибки экрана 1).
   final String? errorMessage;
+
+  /// Ошибка под полем телефона на экране 1.
+  final String? phoneError;
+
+  /// Секунды до повторной отправки кода (0 — можно отправлять).
   final int otpTimerSeconds;
 
-  /// Данные пользователя из 1С. Заполняются после подтверждения кода.
+  /// Осталось попыток ввода кода (из ответа `/verifyOtp`).
+  final int? attemptsLeft;
+
+  /// Код истёк — нужна повторная отправка.
+  final bool codeExpired;
+
+  /// Ввод кода заблокирован (429 «Превышено число попыток»).
+  final bool inputLocked;
+
+  /// Показать кнопку «Повторить» для `createUser` (504 — 1С недоступна).
+  final bool canRetryCreate;
+
+  /// Данные пользователя. Заполняются после успешного `createUser`.
   final UserModel? user;
 
   const AuthState({
     this.status = AuthStatus.unknown,
     this.name = '',
     this.phone = '',
+    this.carName = '',
+    this.vinCode = '',
     this.errorMessage,
-    this.otpTimerSeconds = 60,
+    this.phoneError,
+    this.otpTimerSeconds = 0,
+    this.attemptsLeft,
+    this.codeExpired = false,
+    this.inputLocked = false,
+    this.canRetryCreate = false,
     this.user,
   });
 
@@ -36,24 +70,52 @@ class AuthState extends Equatable {
     AuthStatus? status,
     String? name,
     String? phone,
+    String? carName,
+    String? vinCode,
     String? errorMessage,
+    String? phoneError,
     int? otpTimerSeconds,
+    int? attemptsLeft,
+    bool? codeExpired,
+    bool? inputLocked,
+    bool? canRetryCreate,
     UserModel? user,
-    // errorMessage: null в copyWith неотличим от «не передан», поэтому
-    // сбрасываем ошибку явным флагом.
+    // Строки-ошибки: null в copyWith неотличим от «не передан», поэтому
+    // сброс делаем явными флагами.
     bool clearError = false,
+    bool clearAttempts = false,
   }) {
     return AuthState(
       status: status ?? this.status,
       name: name ?? this.name,
       phone: phone ?? this.phone,
+      carName: carName ?? this.carName,
+      vinCode: vinCode ?? this.vinCode,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      phoneError: clearError ? null : (phoneError ?? this.phoneError),
       otpTimerSeconds: otpTimerSeconds ?? this.otpTimerSeconds,
+      attemptsLeft: clearAttempts ? null : (attemptsLeft ?? this.attemptsLeft),
+      codeExpired: codeExpired ?? this.codeExpired,
+      inputLocked: inputLocked ?? this.inputLocked,
+      canRetryCreate: canRetryCreate ?? this.canRetryCreate,
       user: user ?? this.user,
     );
   }
 
   @override
-  List<Object?> get props =>
-      [status, name, phone, errorMessage, otpTimerSeconds, user];
+  List<Object?> get props => [
+        status,
+        name,
+        phone,
+        carName,
+        vinCode,
+        errorMessage,
+        phoneError,
+        otpTimerSeconds,
+        attemptsLeft,
+        codeExpired,
+        inputLocked,
+        canRetryCreate,
+        user,
+      ];
 }
