@@ -25,6 +25,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<CreateUserRequested>(_onCreateUser);
     on<OtpTimerTick>(_onTick);
     on<LoggedOut>(_onLoggedOut);
+    on<AccountDeletionRequested>(_onDeleteAccount);
   }
 
   Future<void> _onAppStarted(AppStarted event, Emitter<AuthState> emit) async {
@@ -39,6 +40,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       name: user.name,
       phone: user.phone,
     ));
+
+    // Кэш мог устареть (баланс и уровень меняются на кассе) — подтягиваем
+    // свежую карточку в фоне и обновляем сохранённую сессию.
+    try {
+      final fresh = await _repository.checkUser(user.phone);
+      await _repository.saveSession(fresh);
+      emit(state.copyWith(user: fresh, name: fresh.name));
+    } on ApiException {
+      // Офлайн-старт: остаёмся на сохранённой карточке.
+    }
   }
 
   // ── Экран 1: отправка кода ────────────────────────────────────────────
@@ -53,6 +64,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       phone: event.phone,
       carName: event.carName,
       vinCode: event.vinCode,
+      cityId: event.cityId,
       otpTimerSeconds: 0,
       codeExpired: false,
       inputLocked: false,
@@ -230,8 +242,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         phoneDigitsOnly: state.phone,
         carName: state.carName,
         vinCode: state.vinCode,
+        cityId: state.cityId,
       );
-      final user = UserModel(
+      var user = UserModel(
         exists: true,
         id: (json['clientId'] ?? json['id'] ?? '').toString(),
         name: state.name,
@@ -240,6 +253,24 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         cashbackPercent: 0,
         balance: 0,
       );
+      // Уровень, процент кэшбэка и баланс есть только в /checkUser —
+      // забираем сразу, иначе главный экран покажет 0 % и 0 ₸.
+      try {
+        final card = await _repository.checkUser(state.phone);
+        user = UserModel(
+          exists: true,
+          id: card.id.isNotEmpty ? card.id : user.id,
+          name: card.name.isNotEmpty ? card.name : user.name,
+          // Телефон храним в том виде, в каком регистрировали.
+          phone: user.phone,
+          level: card.level,
+          bonusProgram: card.bonusProgram,
+          cashbackPercent: card.cashbackPercent,
+          balance: card.balance,
+        );
+      } on ApiException {
+        // 1С не ответила — карточку обновит главный экран при загрузке.
+      }
       await _repository.saveSession(user);
       _stopTimer();
       emit(state.copyWith(
@@ -307,6 +338,28 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           ? true
           : state.codeExpired,
     ));
+  }
+
+  Future<void> _onDeleteAccount(
+      AccountDeletionRequested event, Emitter<AuthState> emit) async {
+    if (state.isDeletingAccount) return; // защита от двойного нажатия
+
+    emit(state.copyWith(isDeletingAccount: true, clearError: true));
+    try {
+      // Актуальный номер — в карточке; state.phone заполнен только когда
+      // регистрация шла в этом же запуске приложения.
+      await _repository.deleteAccount(state.user?.phone ?? state.phone);
+    } on ApiException catch (e) {
+      // Статус намеренно не трогаем: любая смена увела бы пользователя
+      // из приложения на регистрацию, хотя аккаунт ещё на месте.
+      emit(state.copyWith(isDeletingAccount: false, errorMessage: e.message));
+      return;
+    }
+
+    // Аккаунта больше нет — чистим сессию, AuthGate покажет регистрацию.
+    _stopTimer();
+    await _repository.clearCachedUser();
+    emit(const AuthState(status: AuthStatus.unauthenticated));
   }
 
   Future<void> _onLoggedOut(LoggedOut event, Emitter<AuthState> emit) async {

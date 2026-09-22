@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:asuauto/features/auth/bloc/auth_bloc.dart';
 import 'package:asuauto/features/auth/bloc/auth_state.dart';
 import 'package:asuauto/core/theme/app_theme.dart';
+import 'package:asuauto/features/city/bloc/city_bloc.dart';
 import 'package:asuauto/features/auth/data/user_model.dart';
 import 'package:asuauto/features/navigation/screens/main_navigation_screen.dart';
 import 'package:asuauto/features/theme/bloc/theme_bloc.dart';
@@ -49,6 +50,7 @@ void main() {
         providers: [
           BlocProvider<ThemeBloc>(create: (_) => ThemeBloc()),
           BlocProvider<AuthBloc>(create: (_) => _SeededAuthBloc(user)),
+          BlocProvider<CityBloc>(create: (_) => CityBloc()),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -83,6 +85,7 @@ void main() {
         providers: [
           BlocProvider<ThemeBloc>(create: (_) => ThemeBloc()),
           BlocProvider<AuthBloc>(create: (_) => _SeededAuthBloc(user)),
+          BlocProvider<CityBloc>(create: (_) => CityBloc()),
         ],
         child: MaterialApp(
           theme: AppTheme.light,

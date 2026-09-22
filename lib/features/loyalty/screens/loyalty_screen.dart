@@ -4,7 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../bloc/loyalty_bloc.dart';
 import '../bloc/loyalty_state.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/app_logo_image.dart';
 
 class LoyaltyScreen extends StatelessWidget {
   const LoyaltyScreen({super.key});
@@ -16,7 +16,7 @@ class LoyaltyScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
-            title: const AppLogo(),
+            title: const AppLogoImage(height: 28),
             actions: [
               IconButton(
                 icon: const Icon(Icons.search),

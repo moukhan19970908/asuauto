@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_exception.dart';
+import '../../../core/services/push_service.dart';
 import '../../../core/utils/phone_utils.dart';
 import 'user_model.dart';
 import 'user_storage.dart';
@@ -20,10 +21,15 @@ class OtpSendResult {
 class AuthRepository {
   final ApiClient _api;
   final UserStorage _storage;
+  final Future<String?> Function() _pushToken;
 
-  AuthRepository({ApiClient? api, UserStorage? storage})
-      : _api = api ?? ApiClient(),
-        _storage = storage ?? UserStorage();
+  AuthRepository({
+    ApiClient? api,
+    UserStorage? storage,
+    Future<String?> Function()? pushToken,
+  })  : _api = api ?? ApiClient(),
+        _storage = storage ?? UserStorage(),
+        _pushToken = pushToken ?? PushService.token;
 
   /// Запрашивает отправку кода подтверждения по WhatsApp — `POST /sendOtp`.
   /// [phone] — номер как ввёл пользователь; приводим к цифрам с кодом страны.
@@ -40,25 +46,45 @@ class AuthRepository {
   }
 
   /// Подтверждает код — `POST /verifyOtp`. Бросает [ApiException] при ошибке.
+  /// Вместе с кодом отдаём FCM-токен, чтобы 1С привязала устройство к клиенту.
   Future<void> verifyOtp(String phoneDigitsOnly, String code) async {
-    await _api.postJson(
-      '/verifyOtp',
-      body: {'phone': phoneDigitsOnly, 'code': code},
-    );
+    final body = <String, dynamic>{'phone': phoneDigitsOnly, 'code': code};
+    final token = await _firebaseToken();
+    if (token != null) body['firebase_token'] = token;
+    await _api.postJson('/verifyOtp', body: body);
   }
 
   /// Создаёт клиента в 1С — `POST /createUser`. Вызывать только после
   /// успешного [verifyOtp]. Пустые [carName]/[vinCode] не отправляются.
+  /// [cityId] — id города из `kCities`; 0 означает «город не выбран».
   Future<Map<String, dynamic>> createUser({
     required String name,
     required String phoneDigitsOnly,
     String carName = '',
     String vinCode = '',
+    int cityId = 0,
   }) async {
     final body = <String, dynamic>{'name': name, 'phone': phoneDigitsOnly};
     if (carName.isNotEmpty) body['car_name'] = carName;
     if (vinCode.isNotEmpty) body['vin_code'] = vinCode;
+    if (cityId > 0) body['city_id'] = cityId;
+    final token = await _firebaseToken();
+    if (token != null) body['firebase_token'] = token;
     return _api.postJson('/createUser', body: body);
+  }
+
+  /// FCM-токен для пушей. Если разрешение не выдано или токен ещё не готов,
+  /// поле просто не отправляем: регистрацию это блокировать не должно.
+  /// Таймаут — чтобы зависший запрос токена не подвесил вход.
+  Future<String?> _firebaseToken() async {
+    // timeout() диспатчится на фактическом объекте Future, а он может
+    // оказаться Future<String> — тогда onTimeout с null падает по типам.
+    // Оборачиваем, чтобы Future гарантированно был Future<String?>.
+    final token = await Future<String?>.value(_pushToken()).timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => null,
+    );
+    return (token != null && token.isNotEmpty) ? token : null;
   }
 
   /// Запрашивает пользователя по номеру телефона.
@@ -77,6 +103,17 @@ class AuthRepository {
       query: {'phone': normalized},
     );
     return UserModel.fromJson(json);
+  }
+
+  /// Удаляет аккаунт клиента — `POST /deleteAccount`. Операция необратима.
+  ///
+  /// Номер приводим к виду с ведущей `7`: в сохранённой сессии он может
+  /// лежать с ведущей `8`, если карточку успел обновить `/checkUser`.
+  Future<void> deleteAccount(String phone) async {
+    await _api.postJson(
+      '/deleteAccount',
+      body: {'phone': toCountryCodePhone(phone)},
+    );
   }
 
   /// Сохраняет карточку пользователя как активную сессию на устройстве.

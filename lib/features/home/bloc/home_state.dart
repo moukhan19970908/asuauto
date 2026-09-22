@@ -1,23 +1,15 @@
 import 'package:equatable/equatable.dart';
 
-class SpecialOffer {
-  final String title;
-  final String description;
-  final String discount;
-
-  const SpecialOffer({
-    required this.title,
-    required this.description,
-    required this.discount,
-  });
-}
-
 class HomeState extends Equatable {
   final bool isLoading;
+
+  /// Идёт обновление данных из 1С поверх уже показанных (pull-to-refresh).
+  final bool isRefreshing;
+
   final int balance;
   final int cashbackPercent;
 
-  /// Название текущей ступени, например «базовый».
+  /// Название текущей ступени, например «бронза».
   final String statusLabel;
 
   /// Накопленные траты в счёт следующего уровня.
@@ -27,17 +19,15 @@ class HomeState extends Equatable {
   final int nextLevelThreshold;
   final int nextLevelPercent;
 
-  final List<SpecialOffer> specialOffers;
-
   const HomeState({
     this.isLoading = true,
+    this.isRefreshing = false,
     this.balance = 0,
     this.cashbackPercent = 1,
-    this.statusLabel = 'базовый',
+    this.statusLabel = 'бронза',
     this.spentToNextLevel = 0,
     this.nextLevelThreshold = 0,
     this.nextLevelPercent = 0,
-    this.specialOffers = const [],
   });
 
   String get cashbackText => '$cashbackPercent%';
@@ -51,35 +41,35 @@ class HomeState extends Equatable {
 
   HomeState copyWith({
     bool? isLoading,
+    bool? isRefreshing,
     int? balance,
     int? cashbackPercent,
     String? statusLabel,
     int? spentToNextLevel,
     int? nextLevelThreshold,
     int? nextLevelPercent,
-    List<SpecialOffer>? specialOffers,
   }) {
     return HomeState(
       isLoading: isLoading ?? this.isLoading,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
       balance: balance ?? this.balance,
       cashbackPercent: cashbackPercent ?? this.cashbackPercent,
       statusLabel: statusLabel ?? this.statusLabel,
       spentToNextLevel: spentToNextLevel ?? this.spentToNextLevel,
       nextLevelThreshold: nextLevelThreshold ?? this.nextLevelThreshold,
       nextLevelPercent: nextLevelPercent ?? this.nextLevelPercent,
-      specialOffers: specialOffers ?? this.specialOffers,
     );
   }
 
   @override
   List<Object?> get props => [
         isLoading,
+        isRefreshing,
         balance,
         cashbackPercent,
         statusLabel,
         spentToNextLevel,
         nextLevelThreshold,
         nextLevelPercent,
-        specialOffers,
       ];
 }

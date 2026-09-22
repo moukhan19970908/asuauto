@@ -4,13 +4,16 @@ import '../bloc/profile_bloc.dart';
 import '../bloc/profile_state.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../auth/bloc/auth_event.dart';
+import '../../auth/bloc/auth_state.dart';
 import '../../theme/bloc/theme_bloc.dart';
 import '../../theme/bloc/theme_event.dart';
 import '../../theme/bloc/theme_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/phone_utils.dart';
+import '../../../core/widgets/balance_card.dart';
 import '../../../core/widgets/location_selector.dart';
 import '../bloc/cars_bloc.dart';
+import '../widgets/documents_sheet.dart';
 import '../widgets/my_cars_section.dart';
 import '../widgets/transaction_tile.dart';
 import 'purchase_history_screen.dart';
@@ -100,8 +103,12 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        // Balance card
-        _buildBalanceCard(context, state),
+        // Бонусный баланс и процент кэшбэка — из /checkUser.
+        BalanceCard(
+          balance: state.balance,
+          balanceLabel: 'БОНУСНЫЙ БАЛАНС',
+          cashback: '${state.cashbackPercent}%',
+        ),
         const SizedBox(height: 20),
         // Transaction history
         _buildSectionHeader(
@@ -136,6 +143,12 @@ class ProfileScreen extends StatelessWidget {
         _buildSettingsTile(
             context, Icons.notifications_none, 'Уведомления'),
         _buildSettingsTile(context, Icons.lock_outline, 'Безопасность'),
+        _buildSettingsTile(
+          context,
+          Icons.description_outlined,
+          'Документы',
+          onTap: () => DocumentsSheet.show(context),
+        ),
         const SizedBox(height: 8),
         // Theme toggle
         BlocBuilder<ThemeBloc, ThemeState>(
@@ -144,6 +157,45 @@ class ProfileScreen extends StatelessWidget {
           },
         ),
         const SizedBox(height: 16),
+        // Удаление аккаунта. Необратимо, поэтому визуально приглушено
+        // относительно выхода и всегда спрашивает подтверждение.
+        BlocConsumer<AuthBloc, AuthState>(
+          listenWhen: (previous, current) =>
+              current.errorMessage != null &&
+              current.errorMessage != previous.errorMessage,
+          listener: (context, state) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.errorMessage!)),
+            );
+          },
+          buildWhen: (previous, current) =>
+              previous.isDeletingAccount != current.isDeletingAccount,
+          builder: (context, state) => TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.errorRed,
+              minimumSize: const Size(double.infinity, 48),
+            ),
+            onPressed:
+                state.isDeletingAccount ? null : () => _confirmDelete(context),
+            icon: state.isDeletingAccount
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.errorRed,
+                    ),
+                  )
+                : const Icon(Icons.delete_outline, size: 20),
+            label: Text(
+              state.isDeletingAccount
+                  ? 'Удаляем аккаунт…'
+                  : 'Удалить аккаунт',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         // Logout button
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
@@ -165,81 +217,23 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBalanceCard(BuildContext context, ProfileState state) {
-    const navyTop = Color(0xFF264A72);
-    const navyBottom = Color(0xFF1B3556);
-    const labelColor = Color(0xFFA9BFD8);
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [navyTop, navyBottom],
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // Крупный красный водяной знак ASU справа.
-          Positioned(
-            right: -24,
-            top: 18,
-            child: Text(
-              'ASU',
-              style: TextStyle(
-                color: AppColors.primary.withValues(alpha: 0.92),
-                fontSize: 96,
-                fontWeight: FontWeight.w900,
-                fontStyle: FontStyle.italic,
-                letterSpacing: -4,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Бонусный баланс',
-                  style: TextStyle(
-                    color: labelColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${_formatBalance(state.balance)}₸',
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 40),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSectionHeader(
       BuildContext context, String title, String? actionLabel,
       {VoidCallback? onAction}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style:
-              Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16),
+        // Длинный заголовок не должен выдавливать ссылку справа.
+        Flexible(
+          child: Text(
+            title,
+            overflow: TextOverflow.ellipsis,
+            style:
+                Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16),
+          ),
         ),
-        if (actionLabel != null)
+        if (actionLabel != null) ...[
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: onAction ?? () {},
             child: Text(
@@ -251,12 +245,14 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           ),
+        ],
       ],
     );
   }
 
   Widget _buildSettingsTile(
-      BuildContext context, IconData icon, String title) {
+      BuildContext context, IconData icon, String title,
+      {VoidCallback? onTap}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 2),
       child: ListTile(
@@ -273,7 +269,7 @@ class ProfileScreen extends StatelessWidget {
           color:
               Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
         ),
-        onTap: () {},
+        onTap: onTap ?? () {},
       ),
     );
   }
@@ -299,14 +295,33 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  String _formatBalance(int value) {
-    final s = value.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
-      buf.write(s[i]);
-    }
-    return buf.toString();
+  /// Спрашивает подтверждение и, если пользователь согласился, запускает
+  /// удаление. На экран регистрации его уведёт AuthGate, когда AuthBloc
+  /// сменит статус на unauthenticated.
+  Future<void> _confirmDelete(BuildContext context) async {
+    final authBloc = context.read<AuthBloc>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить аккаунт?'),
+        content: const Text(
+          'Профиль, бонусный баланс и история покупок будут удалены. '
+          'Восстановить их не получится.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorRed),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) authBloc.add(AccountDeletionRequested());
   }
 
   void _logout(BuildContext context) {

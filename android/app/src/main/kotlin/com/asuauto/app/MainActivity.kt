@@ -1,4 +1,4 @@
-package com.example.asuauto
+package com.asuauto.app
 
 import io.flutter.embedding.android.FlutterActivity
 

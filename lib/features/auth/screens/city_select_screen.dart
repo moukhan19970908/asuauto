@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/cities.dart';
 import '../../../core/widgets/app_logo_image.dart';
 import '../../../core/widgets/auth_title.dart';
+import '../../city/bloc/city_bloc.dart';
+import '../../city/bloc/city_event.dart';
 import '../../navigation/screens/main_navigation_screen.dart';
 
 class CitySelectScreen extends StatefulWidget {
@@ -12,10 +16,17 @@ class CitySelectScreen extends StatefulWidget {
 }
 
 class _CitySelectScreenState extends State<CitySelectScreen> {
-  static const _cities = ['Актау', 'Жанаозен', 'Атырау'];
-  String? _selected;
+  /// Выбранный город. По умолчанию — Актау.
+  int _selectedId = kDefaultCityId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedId = context.read<CityBloc>().state.cityId;
+  }
 
   void _done() {
+    context.read<CityBloc>().add(CityChanged(_selectedId));
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
       (route) => false,
@@ -69,12 +80,12 @@ class _CitySelectScreenState extends State<CitySelectScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              ..._cities.map((city) {
-                final isSelected = _selected == city;
+              ...kCities.map((city) {
+                final isSelected = _selectedId == city.id;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: GestureDetector(
-                    onTap: () => setState(() => _selected = city),
+                    onTap: () => setState(() => _selectedId = city.id),
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
@@ -88,7 +99,7 @@ class _CitySelectScreenState extends State<CitySelectScreen> {
                             : null,
                       ),
                       child: Text(
-                        city,
+                        city.name,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,

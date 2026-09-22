@@ -12,8 +12,18 @@ class Car extends Equatable {
   factory Car.fromJson(Map<String, dynamic> json) {
     return Car(
       id: _toInt(json['id']),
-      name: json['name'] as String? ?? '',
+      name: _name(json),
     );
+  }
+
+  /// Машина заводится по справочнику, поэтому ответ может прийти как с готовым
+  /// `name`, так и разложенным на марку с моделью.
+  static String _name(Map<String, dynamic> json) {
+    final name = (json['name'] as String? ?? '').trim();
+    if (name.isNotEmpty) return name;
+    final mark = (json['markName'] as String? ?? '').trim();
+    final model = (json['modelName'] as String? ?? '').trim();
+    return [mark, model].where((part) => part.isNotEmpty).join(' ');
   }
 
   static int _toInt(dynamic value) {

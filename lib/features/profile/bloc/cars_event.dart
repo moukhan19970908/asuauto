@@ -11,11 +11,16 @@ class CarsLoaded extends CarsEvent {
   const CarsLoaded();
 }
 
-/// Добавить машину с названием [name].
+/// Добавить машину по модели из справочника.
+///
+/// [title] — «марка модель» для показа в списке, если ответ `/createCar`
+/// пришёл без названия.
 class CarAdded extends CarsEvent {
-  final String name;
-  const CarAdded(this.name);
+  final int modelId;
+  final String title;
+
+  const CarAdded({required this.modelId, required this.title});
 
   @override
-  List<Object?> get props => [name];
+  List<Object?> get props => [modelId, title];
 }

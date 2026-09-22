@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/utils/phone_utils.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../auth/data/user_model.dart';
 import '../data/profile_repository.dart';
 import 'profile_event.dart';
@@ -10,9 +11,14 @@ import 'profile_state.dart';
 class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final UserModel? user;
   final ProfileRepository _repository;
+  final AuthRepository _authRepository;
 
-  ProfileBloc({this.user, ProfileRepository? repository})
-      : _repository = repository ?? ProfileRepository(),
+  ProfileBloc({
+    this.user,
+    ProfileRepository? repository,
+    AuthRepository? authRepository,
+  })  : _repository = repository ?? ProfileRepository(),
+        _authRepository = authRepository ?? AuthRepository(),
         super(const ProfileState()) {
     on<ProfileLoaded>(_onLoaded);
     add(ProfileLoaded());
@@ -26,15 +32,30 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       return;
     }
 
-    // Сначала показываем карточку из /checkUser, чтобы экран не ждал историю.
+    // Сначала показываем сохранённую карточку, чтобы экран не ждал сеть.
     emit(state.copyWith(
       isLoading: false,
       name: user.name,
       phone: formatPhoneForDisplay(user.phone),
       balance: user.balance,
-      level: user.level,
+      level: user.levelTitle,
       cashbackPercent: user.cashbackPercent,
     ));
+
+    // Баланс и уровень берём из 1С — они меняются после покупок.
+    try {
+      final fresh = await _authRepository.checkUser(user.phone);
+      await _authRepository.saveSession(fresh);
+      emit(state.copyWith(
+        name: fresh.name,
+        phone: formatPhoneForDisplay(fresh.phone),
+        balance: fresh.balance,
+        level: fresh.levelTitle,
+        cashbackPercent: fresh.cashbackPercent,
+      ));
+    } on ApiException {
+      // Нет связи — остаёмся на сохранённых значениях.
+    }
 
     // История — отдельным запросом. Её отсутствие или ошибка сервера не
     // должны ломать экран: просто оставляем список пустым.

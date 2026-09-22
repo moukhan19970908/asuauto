@@ -1,8 +1,30 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'app.dart';
+import 'core/services/push_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Конфигурация берётся из android/app/google-services.json и
+  // ios/Runner/GoogleService-Info.plist, поэтому options здесь не нужны.
+  await Firebase.initializeApp();
+
+  // В debug шлём краши только если явно включить — иначе консоль Crashlytics
+  // засоряется ошибками с локальной машины.
+  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+    !kDebugMode,
+  );
+  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
+
+  await PushService.init();
+
   runApp(const AsuAutoApp());
 }
 

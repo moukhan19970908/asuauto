@@ -17,6 +17,17 @@ http.Response _json(Object body, int status) => http.Response.bytes(
       headers: {'content-type': 'application/json'},
     );
 
+/// Карточка клиента, какой её отдаёт `/checkUser` после регистрации.
+http.Response _card(String id) => _json({
+      'exists': true,
+      'id': id,
+      'name': 'Иван',
+      'phone': '87771112233',
+      'level': 'Свыше 0 (1%)',
+      'cashbackPercent': 1,
+      'balance': 2500,
+    }, 200);
+
 AuthBloc _bloc(http.Client client) =>
     AuthBloc(repository: AuthRepository(api: ApiClient(client: client)));
 
@@ -32,6 +43,8 @@ void main() {
 
     final mock = MockClient((request) async {
       paths.add(request.url.path);
+      // GET без тела — разбирать нечего.
+      if (request.url.path.endsWith('/checkUser')) return _card('abc-123');
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (request.url.path.endsWith('/sendOtp')) {
         expect(body['phone'], '77771112233'); // цифры с кодом страны
@@ -75,6 +88,10 @@ void main() {
     expect(createBody!['car_name'], 'Toyota Camry');
     expect(createBody!['vin_code'], 'JT1234567890');
     expect(done.user!.id, 'abc-123');
+    // Баланс и процент кэшбэка приходят из /checkUser, а не нулями.
+    expect(done.user!.cashbackPercent, 1);
+    expect(done.user!.balance, 2500);
+    expect(done.user!.level, 'Свыше 0 (1%)');
 
     await bloc.close();
   });
@@ -88,6 +105,7 @@ void main() {
       if (request.url.path.endsWith('/verifyOtp')) {
         return _json({'status': 'verified', 'phone': '77771112233'}, 200);
       }
+      if (request.url.path.endsWith('/checkUser')) return _card('x');
       createBody = jsonDecode(request.body) as Map<String, dynamic>;
       return _json({'clientId': 'x'}, 200);
     });
@@ -100,6 +118,77 @@ void main() {
 
     expect(createBody!.containsKey('car_name'), isFalse);
     expect(createBody!.containsKey('vin_code'), isFalse);
+
+    await bloc.close();
+  });
+
+  test('verifyOtp и createUser отправляют firebase_token', () async {
+    Map<String, dynamic>? verifyBody;
+    Map<String, dynamic>? createBody;
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/checkUser')) return _card('x');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (request.url.path.endsWith('/sendOtp')) {
+        return _json(
+            {'status': 'sent', 'phone': '77771112233', 'expiresIn': 300}, 200);
+      }
+      if (request.url.path.endsWith('/verifyOtp')) {
+        verifyBody = body;
+        return _json({'status': 'verified', 'phone': '77771112233'}, 200);
+      }
+      createBody = body;
+      return _json({'clientId': 'x'}, 200);
+    });
+
+    final bloc = AuthBloc(
+      repository: AuthRepository(
+        api: ApiClient(client: mock),
+        pushToken: () async => 'fcm-token-123',
+      ),
+    );
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+    bloc.add(const VerifyOtpSubmitted('0265'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.success);
+
+    expect(verifyBody!['firebase_token'], 'fcm-token-123');
+    expect(createBody!['firebase_token'], 'fcm-token-123');
+
+    await bloc.close();
+  });
+
+  test('без разрешения на пуши поле firebase_token не отправляется', () async {
+    Map<String, dynamic>? verifyBody;
+    Map<String, dynamic>? createBody;
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/checkUser')) return _card('x');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (request.url.path.endsWith('/sendOtp')) {
+        return _json(
+            {'status': 'sent', 'phone': '77771112233', 'expiresIn': 300}, 200);
+      }
+      if (request.url.path.endsWith('/verifyOtp')) {
+        verifyBody = body;
+        return _json({'status': 'verified', 'phone': '77771112233'}, 200);
+      }
+      createBody = body;
+      return _json({'clientId': 'x'}, 200);
+    });
+
+    final bloc = AuthBloc(
+      repository: AuthRepository(
+        api: ApiClient(client: mock),
+        pushToken: () async => null,
+      ),
+    );
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
+    bloc.add(const VerifyOtpSubmitted('0265'));
+    // Регистрация должна пройти до конца, даже без токена.
+    await bloc.stream.firstWhere((s) => s.status == AuthStatus.success);
+
+    expect(verifyBody!.containsKey('firebase_token'), isFalse);
+    expect(createBody!.containsKey('firebase_token'), isFalse);
 
     await bloc.close();
   });

@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../core/utils/cities.dart';
+
 abstract class AuthEvent extends Equatable {
   const AuthEvent();
   @override
@@ -17,15 +19,19 @@ class SendOtpSubmitted extends AuthEvent {
   final String carName;
   final String vinCode;
 
+  /// id выбранного города из [kCities].
+  final int cityId;
+
   const SendOtpSubmitted({
     required this.name,
     required this.phone,
     this.carName = '',
     this.vinCode = '',
+    this.cityId = kDefaultCityId,
   });
 
   @override
-  List<Object?> get props => [name, phone, carName, vinCode];
+  List<Object?> get props => [name, phone, carName, vinCode, cityId];
 }
 
 /// Экран 2: повторная отправка кода (тот же `/sendOtp`, по сохранённому номеру).
@@ -57,3 +63,7 @@ class OtpTimerTick extends AuthEvent {
 }
 
 class LoggedOut extends AuthEvent {}
+
+/// Удаление аккаунта из профиля. Необратимо: после успеха сессия стирается
+/// и пользователь возвращается на экран регистрации.
+class AccountDeletionRequested extends AuthEvent {}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "479612037222",
+    "project_id": "mobile-asu",
+    "storage_bucket": "mobile-asu.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:479612037222:android:2f4b0a374a3c2124bc65a7",
+        "android_client_info": {
+          "package_name": "com.asuauto.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTaknsxdweuCUtSd4bCilW7Wph7osjfs0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

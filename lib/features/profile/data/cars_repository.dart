@@ -3,6 +3,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/utils/phone_utils.dart';
 import 'car.dart';
 import 'car_oil_change.dart';
+import 'car_reference.dart';
 import 'oil_change_receipt.dart';
 
 class CarsRepository {
@@ -20,12 +21,31 @@ class CarsRepository {
         .toList(growable: false);
   }
 
+  /// Справочник марок (`/getMarks`).
+  Future<List<CarMark>> getMarks() async {
+    final list = await _api.getJsonList('/getMarks');
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(CarMark.fromJson)
+        .toList(growable: false);
+  }
+
+  /// Модели выбранной марки (`/getModels?mark_id=...`).
+  Future<List<CarModel>> getModels(int markId) async {
+    final list = await _api
+        .getJsonList('/getModels', query: {'mark_id': markId.toString()});
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(CarModel.fromJson)
+        .toList(growable: false);
+  }
+
   /// Добавляет машину (`/createCar`, POST form-encoded). Возвращает созданную.
-  Future<Car> createCar(String phone, String name) async {
+  Future<Car> createCar(String phone, int modelId) async {
     final normalized = _normalized(phone);
     final json = await _api.postForm(
       '/createCar',
-      body: {'phone': normalized, 'name': name},
+      body: {'phone': normalized, 'model_id': modelId.toString()},
     );
     return Car.fromJson(json);
   }

@@ -6,3 +6,6 @@ abstract class HomeEvent extends Equatable {
 }
 
 class HomeLoaded extends HomeEvent {}
+
+/// Pull-to-refresh: перезапрашивает карточку клиента и ступени кэшбэка.
+class HomeRefreshed extends HomeEvent {}

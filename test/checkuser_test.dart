@@ -68,6 +68,42 @@ void main() {
       expect(user.balance, 0);
     });
 
+    test('разбирает новый ответ: level числом и bonusProgram', () {
+      // 1С поменяла формат: level стал числом, читаемое название уехало
+      // в bonusProgram. Раньше на этом падал каст `as String?`.
+      final user = UserModel.fromJson({
+        'exists': true,
+        'id': '34dd9286-f369-11ef-9d6d-e0071bf21b1f',
+        'name': 'МУНАЛБАЕВ ТАНЖАРЫК',
+        'phone': '77755139121',
+        'level': 1,
+        'cashbackPercent': 1,
+        'balance': 418,
+        'bonusProgram': 'Бонусная система 3%',
+      });
+
+      expect(user.balance, 418);
+      expect(user.cashbackPercent, 1);
+      expect(user.level, '1');
+      expect(user.bonusProgram, 'Бонусная система 3%');
+      // На экранах показываем название программы.
+      expect(user.levelTitle, 'Бонусная система 3%');
+    });
+
+    test('уровень числом без bonusProgram показываем как «Уровень 1»', () {
+      final user = UserModel.fromJson({
+        'exists': true,
+        'id': 'x',
+        'name': 'Тест',
+        'phone': '87771112233',
+        'level': 1,
+        'cashbackPercent': 1,
+        'balance': 0,
+      });
+
+      expect(user.levelTitle, 'Уровень 1');
+    });
+
     test('переживает числа, присланные строкой', () {
       final user = UserModel.fromJson({
         'exists': false,
@@ -136,9 +172,12 @@ void main() {
         return http.Response.bytes(
           utf8.encode('''
           [
-            {"name":"Свыше 200 000 (3%)","limit":200000,"percent":3},
-            {"name":"Свыше 0 (1%)","limit":0,"percent":1},
-            {"name":"Свыше 100 000 (2%)","limit":100000,"percent":2}
+            {"name":"Свыше 200 000 (3%)","limit":200000,"percent":3,
+             "startDate":"2026-09-01T00:00:00","n":3},
+            {"name":"Свыше 0 (1%)","limit":0,"percent":1,
+             "startDate":"2026-09-01T00:00:00","n":1},
+            {"name":"Свыше 100 000 (2%)","limit":100000,"percent":2,
+             "startDate":"2026-09-01T00:00:00","n":2}
           ]
           '''),
           200,
@@ -153,6 +192,20 @@ void main() {
       expect(levels.map((l) => l.limit), [0, 100000, 200000]);
       expect(levels[1].name, 'Свыше 100 000 (2%)');
       expect(levels[1].percent, 2);
+      // Начало расчётного периода — по нему считаем траты.
+      expect(levels[1].startDate, DateTime(2026, 9, 1));
+    });
+
+    test('переживает ответ без startDate', () async {
+      final mock = MockClient((request) async => http.Response.bytes(
+            utf8.encode('[{"name":"Свыше 0 (1%)","limit":0,"percent":1}]'),
+            200,
+          ));
+
+      final levels =
+          await LoyaltyRepository(api: ApiClient(client: mock)).getLevels();
+
+      expect(levels.single.startDate, isNull);
     });
   });
 
@@ -178,7 +231,7 @@ void main() {
       expect(cars.first.name, 'Toyota Camry 50');
     });
 
-    test('createCar шлёт POST form с phone и name, разбирает ответ 201',
+    test('createCar шлёт POST form с phone и model_id, разбирает ответ 201',
         () async {
       String? method;
       String? body;
@@ -193,13 +246,74 @@ void main() {
       });
 
       final repo = CarsRepository(api: ApiClient(client: mock));
-      final car = await repo.createCar('87771229812', 'BMW X5');
+      final car = await repo.createCar('87771229812', 42);
 
       expect(method, 'POST');
       expect(body, contains('phone=87771229812'));
-      expect(body, contains('name=BMW+X5'));
+      expect(body, contains('model_id=42'));
       expect(car.id, 5);
       expect(car.name, 'BMW X5');
+    });
+
+    test('createCar собирает название из марки и модели, если нет name',
+        () async {
+      final mock = MockClient((request) async {
+        return http.Response.bytes(
+          utf8.encode('{"id":7,"markName":"Toyota","modelName":"Camry"}'),
+          201,
+        );
+      });
+
+      final repo = CarsRepository(api: ApiClient(client: mock));
+      final car = await repo.createCar('87771229812', 42);
+
+      expect(car.name, 'Toyota Camry');
+    });
+
+    test('getMarks разбирает справочник марок', () async {
+      final mock = MockClient((request) async {
+        expect(request.url.path, endsWith('/getMarks'));
+        return http.Response.bytes(
+          utf8.encode('[{"id":198,"name":"Toyota"},{"id":28,"name":"BMW"}]'),
+          200,
+        );
+      });
+
+      final marks = await CarsRepository(api: ApiClient(client: mock)).getMarks();
+
+      expect(marks, hasLength(2));
+      expect(marks.first.id, 198);
+      expect(marks.first.name, 'Toyota');
+    });
+
+    test('getModels шлёт mark_id и разбирает модели', () async {
+      late Uri captured;
+      final mock = MockClient((request) async {
+        captured = request.url;
+        return http.Response.bytes(
+          utf8.encode(
+              '[{"id":1,"name":"595","markId":1,"markName":"Abarth"}]'),
+          200,
+        );
+      });
+
+      final models =
+          await CarsRepository(api: ApiClient(client: mock)).getModels(1);
+
+      expect(captured.path, endsWith('/getModels'));
+      expect(captured.queryParameters['mark_id'], '1');
+      expect(models.single.fullName, 'Abarth 595');
+    });
+
+    test('getModels отдаёт пустой список, когда моделей нет', () async {
+      final mock = MockClient((request) async {
+        return http.Response.bytes(utf8.encode('[]'), 200);
+      });
+
+      final models =
+          await CarsRepository(api: ApiClient(client: mock)).getModels(198);
+
+      expect(models, isEmpty);
     });
 
     test('getOilChangeHistory разбирает чеки замены масла', () async {

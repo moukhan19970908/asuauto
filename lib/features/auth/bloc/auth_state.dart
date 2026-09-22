@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../core/utils/cities.dart';
 import '../data/user_model.dart';
 
 /// [unknown] — ещё не знаем, есть ли сохранённая сессия (стартовый сплэш).
@@ -26,6 +27,9 @@ class AuthState extends Equatable {
   final String carName;
   final String vinCode;
 
+  /// id выбранного города из [kCities] (по умолчанию — Актау).
+  final int cityId;
+
   /// Общая ошибка (экран подтверждения / не-полевые ошибки экрана 1).
   final String? errorMessage;
 
@@ -47,6 +51,11 @@ class AuthState extends Equatable {
   /// Показать кнопку «Повторить» для `createUser` (504 — 1С недоступна).
   final bool canRetryCreate;
 
+  /// Идёт удаление аккаунта. Отдельный флаг, а не [AuthStatus.loading]:
+  /// смена статуса выкинула бы пользователя из приложения на регистрацию
+  /// ещё до того, как сервер подтвердил удаление.
+  final bool isDeletingAccount;
+
   /// Данные пользователя. Заполняются после успешного `createUser`.
   final UserModel? user;
 
@@ -56,6 +65,7 @@ class AuthState extends Equatable {
     this.phone = '',
     this.carName = '',
     this.vinCode = '',
+    this.cityId = kDefaultCityId,
     this.errorMessage,
     this.phoneError,
     this.otpTimerSeconds = 0,
@@ -63,6 +73,7 @@ class AuthState extends Equatable {
     this.codeExpired = false,
     this.inputLocked = false,
     this.canRetryCreate = false,
+    this.isDeletingAccount = false,
     this.user,
   });
 
@@ -72,6 +83,7 @@ class AuthState extends Equatable {
     String? phone,
     String? carName,
     String? vinCode,
+    int? cityId,
     String? errorMessage,
     String? phoneError,
     int? otpTimerSeconds,
@@ -79,6 +91,7 @@ class AuthState extends Equatable {
     bool? codeExpired,
     bool? inputLocked,
     bool? canRetryCreate,
+    bool? isDeletingAccount,
     UserModel? user,
     // Строки-ошибки: null в copyWith неотличим от «не передан», поэтому
     // сброс делаем явными флагами.
@@ -91,6 +104,7 @@ class AuthState extends Equatable {
       phone: phone ?? this.phone,
       carName: carName ?? this.carName,
       vinCode: vinCode ?? this.vinCode,
+      cityId: cityId ?? this.cityId,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       phoneError: clearError ? null : (phoneError ?? this.phoneError),
       otpTimerSeconds: otpTimerSeconds ?? this.otpTimerSeconds,
@@ -98,6 +112,7 @@ class AuthState extends Equatable {
       codeExpired: codeExpired ?? this.codeExpired,
       inputLocked: inputLocked ?? this.inputLocked,
       canRetryCreate: canRetryCreate ?? this.canRetryCreate,
+      isDeletingAccount: isDeletingAccount ?? this.isDeletingAccount,
       user: user ?? this.user,
     );
   }
@@ -109,6 +124,7 @@ class AuthState extends Equatable {
         phone,
         carName,
         vinCode,
+        cityId,
         errorMessage,
         phoneError,
         otpTimerSeconds,
@@ -116,6 +132,7 @@ class AuthState extends Equatable {
         codeExpired,
         inputLocked,
         canRetryCreate,
+        isDeletingAccount,
         user,
       ];
 }

@@ -3,6 +3,20 @@
 /// В отличие от [normalizePhone] ведущую 7 НЕ меняет на 8.
 String phoneDigits(String input) => input.replaceAll(RegExp(r'\D'), '');
 
+/// Приводит номер к формату OTP-эндпоинтов: 11 цифр с ведущей `7`.
+///
+/// Нужен там, где номер мог прийти из 1С с ведущей `8`: `/checkUser`
+/// отдаёт `87771112233`, и после перезапуска приложения именно он лежит
+/// в сохранённой сессии. Обратная операция к [normalizePhone].
+String toCountryCodePhone(String input) {
+  final digits = phoneDigits(input);
+  if (digits.length == 10) return '7$digits';
+  if (digits.length == 11 && digits.startsWith('8')) {
+    return '7${digits.substring(1)}';
+  }
+  return digits;
+}
+
 /// Валиден ли номер для OTP-эндпоинтов: 10–16 цифр.
 bool isValidOtpPhone(String input) {
   final len = phoneDigits(input).length;

@@ -4,6 +4,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/bloc/auth_event.dart';
 import 'features/auth/bloc/auth_state.dart';
+import 'features/city/bloc/city_bloc.dart';
 import 'features/theme/bloc/theme_bloc.dart';
 import 'features/theme/bloc/theme_state.dart';
 import 'features/auth/screens/register_screen.dart';
@@ -17,6 +18,7 @@ class AsuAutoApp extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => ThemeBloc()),
+        BlocProvider(create: (_) => CityBloc()),
         BlocProvider(create: (_) => AuthBloc()..add(AppStarted())),
       ],
       child: BlocBuilder<ThemeBloc, ThemeState>(

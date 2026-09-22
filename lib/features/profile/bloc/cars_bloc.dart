@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../data/car.dart';
 import '../data/cars_repository.dart';
 import 'cars_event.dart';
 import 'cars_state.dart';
@@ -30,11 +31,14 @@ class CarsBloc extends Bloc<CarsEvent, CarsState> {
   Future<void> _onAdded(CarAdded event, Emitter<CarsState> emit) async {
     emit(state.copyWith(isSubmitting: true, clearAddError: true));
     try {
-      final car = await _repository.createCar(phone, event.name);
+      final car = await _repository.createCar(phone, event.modelId);
       // Добавляем к текущему списку, чтобы не гонять лишний getCars.
       emit(state.copyWith(
         isSubmitting: false,
-        cars: [...state.cars, car],
+        cars: [
+          ...state.cars,
+          car.name.isEmpty ? Car(id: car.id, name: event.title) : car,
+        ],
       ));
     } on ApiException catch (e) {
       emit(state.copyWith(isSubmitting: false, addError: e.message));

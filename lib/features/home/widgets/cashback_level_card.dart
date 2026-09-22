@@ -132,12 +132,20 @@ class CashbackLevelCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '${_formatMoney(spent)} / ${_formatMoney(threshold)} ₸',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+                // Сумма растёт вместе с балансом — на узком экране ужимаем
+                // её, а не выпускаем за край карточки.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '${_formatMoney(spent)} / ${_formatMoney(threshold)} ₸',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
                 ),
               ],

@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
-/// Карточка баланса на главной: тёмно-синий фон, баланс и кэшбэк в две
-/// колонки, водяной знак ASU и красная кнопка «История».
+/// Карточка баланса: тёмно-синий фон, баланс и кэшбэк в две колонки,
+/// логотип ASU Auto и, если задана, красная кнопка действия.
+///
+/// Используется на главной («ВАШ БАЛАНС» + кнопка «История») и в профиле
+/// («БОНУСНЫЙ БАЛАНС», без кнопки).
 class BalanceCard extends StatelessWidget {
   final int balance;
-  final String cashback;
+
+  /// Подпись над суммой.
+  final String balanceLabel;
+
+  /// Процент кэшбэка, например «2%». null — колонку кэшбэка не показываем.
+  final String? cashback;
+
   final String? actionLabel;
   final VoidCallback? onAction;
 
   const BalanceCard({
     super.key,
     required this.balance,
-    required this.cashback,
+    this.balanceLabel = 'ВАШ БАЛАНС',
+    this.cashback,
     this.actionLabel,
     this.onAction,
   });
@@ -20,6 +30,21 @@ class BalanceCard extends StatelessWidget {
   static const Color _navyTop = Color(0xFF264A72);
   static const Color _navyBottom = Color(0xFF1B3556);
   static const Color _label = Color(0xFFA9BFD8);
+
+  static const TextStyle _labelStyle = TextStyle(
+    color: _label,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.5,
+  );
+
+  // Логотип нарисован в квадрате 500×500 с прозрачными полями: сама надпись
+  // занимает 66% ширины и 15.8% высоты и стоит по центру. BoxFit.cover
+  // срезает прозрачные поля сверху и снизу, а по бокам остаётся по 17%
+  // ширины бокса — на эту величину бокс сдвинут влево.
+  static const double _logoBox = 200;
+  static const double _logoSidePad = _logoBox * 0.17;
+  static const double _logoHeight = _logoBox * 0.158;
 
   @override
   Widget build(BuildContext context) {
@@ -36,18 +61,16 @@ class BalanceCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Водяной знак логотипа.
+          // Логотип в левом нижнем углу, вровень с внутренним отступом 18.
           Positioned(
-            left: 14,
-            bottom: -10,
-            child: Text(
-              'ASU',
-              style: TextStyle(
-                color: AppColors.primary.withValues(alpha: 0.9),
-                fontSize: 62,
-                fontWeight: FontWeight.w900,
-                fontStyle: FontStyle.italic,
-                letterSpacing: -2,
+            left: 18 - _logoSidePad,
+            bottom: 16,
+            child: SizedBox(
+              width: _logoBox,
+              height: _logoHeight,
+              child: Image.asset(
+                'assets/images/asu_logo.png',
+                fit: BoxFit.cover,
               ),
             ),
           ),
@@ -58,25 +81,10 @@ class BalanceCard extends StatelessWidget {
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: const [
-                    Text(
-                      'ВАШ БАЛАНС',
-                      style: TextStyle(
-                        color: _label,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    Text(
-                      'КЭШБЭК',
-                      style: TextStyle(
-                        color: _label,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
+                  children: [
+                    Text(balanceLabel, style: _labelStyle),
+                    if (cashback != null)
+                      const Text('КЭШБЭК', style: _labelStyle),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -93,14 +101,15 @@ class BalanceCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      cashback,
-                      style: const TextStyle(
-                        color: AppColors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
+                    if (cashback != null)
+                      Text(
+                        cashback!,
+                        style: const TextStyle(
+                          color: AppColors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const Spacer(),

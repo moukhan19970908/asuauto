@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/home_bloc.dart';
+import '../bloc/home_event.dart';
 import '../bloc/home_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/balance_card.dart';
 import '../../../core/widgets/location_selector.dart';
+import '../../city/bloc/city_bloc.dart';
+import '../data/special_offer.dart';
 import '../../loyalty/screens/cashback_levels_screen.dart';
 import '../../profile/screens/purchase_history_screen.dart';
+import '../../services/screens/services_screen.dart';
+import '../../shops/widgets/shop_locations_sheet.dart';
 import '../widgets/cashback_level_card.dart';
 import '../widgets/kaspi_banner.dart';
 
@@ -42,8 +47,19 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context, HomeState state) {
+    // Акции свои у каждого города — как и прайс услуг.
+    final offers = specialOffersForCity(context.watch<CityBloc>().state.cityId);
+
     return RefreshIndicator(
-      onRefresh: () async {},
+      // Ждём конца обновления, иначе индикатор пропадает сразу.
+      onRefresh: () async {
+        final bloc = context.read<HomeBloc>();
+        if (bloc.state.isRefreshing) return;
+        bloc.add(HomeRefreshed());
+        // orElse — на случай, если экран закроют во время запроса.
+        await bloc.stream
+            .firstWhere((s) => !s.isRefreshing, orElse: () => bloc.state);
+      },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -82,10 +98,12 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _ActionCard(
-                    icon: Icons.oil_barrel_outlined,
-                    title: 'Магазин\nмоторное масло',
-                    subtitle: 'Большой выбор масел для любых авто',
-                    onTap: () => KaspiBanner.open(context),
+                    icon: Icons.location_on_outlined,
+                    title: 'Наши\nадреса',
+                    subtitle: 'Магазины и сервисы на карте 2ГИС',
+                    // Показываем точки выбранного города со ссылками
+                    // на 2ГИС; витрина Kaspi — в баннере ниже.
+                    onTap: () => ShopLocationsSheet.show(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -94,7 +112,11 @@ class HomeScreen extends StatelessWidget {
                     icon: Icons.car_repair,
                     title: 'Наши услуги\nи сервисы',
                     subtitle: 'Сервис и услуга Asu Auto',
-                    onTap: () {},
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ServicesScreen(),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -104,43 +126,43 @@ class HomeScreen extends StatelessWidget {
           // Витрина в Kaspi.
           const KaspiBanner(),
           const SizedBox(height: 20),
-          // Special offers header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  'Спецпредложения',
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
+          // Спецпредложения. Для города без акций блок не показываем.
+          if (offers.isNotEmpty) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Спецпредложения',
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () {},
-                child: Row(
-                  children: const [
-                    Text(
-                      'Все',
-                      style: TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700),
-                    ),
-                    Icon(Icons.chevron_right,
-                        color: AppColors.primary, size: 20),
-                  ],
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () {},
+                  child: Row(
+                    children: const [
+                      Text(
+                        'Все',
+                        style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700),
+                      ),
+                      Icon(Icons.chevron_right,
+                          color: AppColors.primary, size: 20),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ...state.specialOffers.map(
-            (offer) => _OfferCard(offer: offer),
-          ),
-          const SizedBox(height: 8),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final offer in offers) _OfferCard(offer: offer),
+            const SizedBox(height: 8),
+          ],
         ],
       ),
     );
@@ -203,7 +225,7 @@ class _ActionCard extends StatelessWidget {
 }
 
 class _OfferCard extends StatelessWidget {
-  final dynamic offer;
+  final SpecialOffer offer;
 
   const _OfferCard({required this.offer});
 

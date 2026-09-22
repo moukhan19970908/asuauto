@@ -2,6 +2,8 @@
     <!-- Нужно для запросов к API 1С. В debug/profile-манифестах это
          разрешение добавляет сам Flutter, в релизе его нужно объявить здесь. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13+ требует явного разрешения на показ уведомлений. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="asuauto"
         android:name="${applicationName}"
@@ -33,6 +35,16 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- Канал и иконка, которые FCM использует для пушей, пришедших,
+             когда приложение в фоне или убито. Id канала должен совпадать
+             с каналом из PushService. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="asuauto_high_importance" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@mipmap/ic_launcher" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
