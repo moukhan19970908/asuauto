@@ -13,10 +13,10 @@ import 'package:asuauto/features/loyalty/bloc/loyalty_state.dart';
 import 'package:asuauto/features/loyalty/data/cashback_level.dart';
 
 http.Response _json(Object body, int status) => http.Response.bytes(
-      utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json'},
-    );
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json'},
+);
 
 const _cached = UserModel(
   exists: true,
@@ -30,20 +30,20 @@ const _cached = UserModel(
 
 /// Ответ /checkUser с нужным процентом кэшбэка.
 MockClient _clientWithPercent(int percent) => MockClient((request) async {
-      if (request.url.path.endsWith('/checkUser')) {
-        return _json({
-          'exists': true,
-          'id': _cached.id,
-          'name': _cached.name,
-          'phone': '87058056564',
-          'level': percent,
-          'cashbackPercent': percent,
-          'balance': 418,
-          'bonusProgram': 'Бонусная система 3%',
-        }, 200);
-      }
-      return _json({'error': 'unexpected'}, 500);
-    });
+  if (request.url.path.endsWith('/checkUser')) {
+    return _json({
+      'exists': true,
+      'id': _cached.id,
+      'name': _cached.name,
+      'phone': '87058056564',
+      'level': percent,
+      'cashbackPercent': percent,
+      'balance': 418,
+      'bonusProgram': 'Бонусная система 3%',
+    }, 200);
+  }
+  return _json({'error': 'unexpected'}, 500);
+});
 
 void main() {
   setUp(() {
@@ -60,8 +60,9 @@ void main() {
   test('экран QR показывает статус по проценту из /checkUser', () async {
     final bloc = LoyaltyBloc(
       user: _cached,
-      authRepository:
-          AuthRepository(api: ApiClient(client: _clientWithPercent(2))),
+      authRepository: AuthRepository(
+        api: ApiClient(client: _clientWithPercent(2)),
+      ),
     );
 
     // Первый эмит — из кэша (1%), затем свежие данные из 1С (2%).
@@ -71,7 +72,8 @@ void main() {
 
     expect(state.levelName, 'серебро');
     expect(state.balance, 418);
-    expect(state.qrData, _cached.id);
+    // В QR — номер в формате 1С: 8….
+    expect(state.qrData, '87058056564');
 
     await bloc.close();
   });
@@ -86,6 +88,7 @@ void main() {
     final state = await bloc.stream.firstWhere((s) => !s.isLoading);
 
     expect(state.levelName, 'бронза'); // 1% из кэша
+    expect(state.qrData, '87058056564');
     expect(state, isA<LoyaltyState>());
 
     await bloc.close();
