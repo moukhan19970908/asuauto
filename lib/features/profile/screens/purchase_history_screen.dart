@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../bloc/profile_bloc.dart';
 import '../bloc/profile_state.dart';
@@ -24,6 +25,12 @@ class PurchaseHistoryScreen extends StatelessWidget {
         ),
         body: BlocBuilder<ProfileBloc, ProfileState>(
           builder: (context, state) {
+            // Пока история в пути — крутим лоадер, а не «операций нет».
+            if (state.isHistoryLoading && state.transactions.isEmpty) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              );
+            }
             if (state.transactions.isEmpty) {
               return Center(
                 child: Text(

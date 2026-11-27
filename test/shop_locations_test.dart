@@ -78,7 +78,7 @@ void main() {
     Navigator.of(tester.element(find.text('Проспект Кенес Нокина, 3д'))).pop();
     await tester.pumpAndSettle();
 
-    cityBloc.add(const CityChanged(4)); // Атырау
+    cityBloc.add(const CityChanged(3)); // Атырау
     await tester.pumpAndSettle();
     await _openShops(tester);
 
@@ -89,7 +89,7 @@ void main() {
   testWidgets('город без магазинов: понятная заглушка', (tester) async {
     await pumpHome(tester);
 
-    cityBloc.add(const CityChanged(3)); // Жанаозен
+    cityBloc.add(const CityChanged(4)); // Жанаозен
     await tester.pumpAndSettle();
     await _openShops(tester);
 

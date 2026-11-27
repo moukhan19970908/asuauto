@@ -8,7 +8,11 @@ import 'city_state.dart';
 /// Город пользователя — один на всё приложение: пилюля в шапке, выбор при
 /// регистрации и прайс услуг смотрят сюда же. Сохраняется между запусками.
 class CityBloc extends Bloc<CityEvent, CityState> {
-  static const _key = 'cityId';
+  static const _key = 'city_id';
+
+  /// Ключ до сверки со справочником `/getCities`: в нём Жанаозен и Атырау
+  /// лежали под id 3 и 4 наоборот.
+  static const _legacyKey = 'cityId';
 
   CityBloc() : super(const CityState()) {
     on<CityChanged>(_onChanged);
@@ -18,7 +22,15 @@ class CityBloc extends Bloc<CityEvent, CityState> {
 
   Future<void> _loadSaved() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getInt(_key);
+    var saved = prefs.getInt(_key);
+    if (saved == null) {
+      final legacy = prefs.getInt(_legacyKey);
+      if (legacy != null) {
+        saved = switch (legacy) { 3 => 4, 4 => 3, _ => legacy };
+        await prefs.setInt(_key, saved);
+        await prefs.remove(_legacyKey);
+      }
+    }
     if (saved != null) add(CityRestored(saved));
   }
 

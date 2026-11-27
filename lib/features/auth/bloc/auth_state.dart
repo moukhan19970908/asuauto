@@ -30,6 +30,9 @@ class AuthState extends Equatable {
   /// id выбранного города из [kCities] (по умолчанию — Актау).
   final int cityId;
 
+  /// id выбранного менеджера из `/getManagers`; 0 — не выбран.
+  final int managerId;
+
   /// Общая ошибка (экран подтверждения / не-полевые ошибки экрана 1).
   final String? errorMessage;
 
@@ -66,6 +69,7 @@ class AuthState extends Equatable {
     this.carName = '',
     this.vinCode = '',
     this.cityId = kDefaultCityId,
+    this.managerId = 0,
     this.errorMessage,
     this.phoneError,
     this.otpTimerSeconds = 0,
@@ -84,6 +88,7 @@ class AuthState extends Equatable {
     String? carName,
     String? vinCode,
     int? cityId,
+    int? managerId,
     String? errorMessage,
     String? phoneError,
     int? otpTimerSeconds,
@@ -105,6 +110,7 @@ class AuthState extends Equatable {
       carName: carName ?? this.carName,
       vinCode: vinCode ?? this.vinCode,
       cityId: cityId ?? this.cityId,
+      managerId: managerId ?? this.managerId,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       phoneError: clearError ? null : (phoneError ?? this.phoneError),
       otpTimerSeconds: otpTimerSeconds ?? this.otpTimerSeconds,
@@ -125,6 +131,7 @@ class AuthState extends Equatable {
         carName,
         vinCode,
         cityId,
+        managerId,
         errorMessage,
         phoneError,
         otpTimerSeconds,

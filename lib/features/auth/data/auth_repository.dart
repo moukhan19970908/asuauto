@@ -56,18 +56,21 @@ class AuthRepository {
 
   /// Создаёт клиента в 1С — `POST /createUser`. Вызывать только после
   /// успешного [verifyOtp]. Пустые [carName]/[vinCode] не отправляются.
-  /// [cityId] — id города из `kCities`; 0 означает «город не выбран».
+  /// [cityId] — id города из `/getCities`, [managerId] — из `/getManagers`;
+  /// 0 означает «не выбран», такое поле не отправляется.
   Future<Map<String, dynamic>> createUser({
     required String name,
     required String phoneDigitsOnly,
     String carName = '',
     String vinCode = '',
     int cityId = 0,
+    int managerId = 0,
   }) async {
     final body = <String, dynamic>{'name': name, 'phone': phoneDigitsOnly};
     if (carName.isNotEmpty) body['car_name'] = carName;
     if (vinCode.isNotEmpty) body['vin_code'] = vinCode;
     if (cityId > 0) body['city_id'] = cityId;
+    if (managerId > 0) body['manager_id'] = managerId;
     final token = await _firebaseToken();
     if (token != null) body['firebase_token'] = token;
     return _api.postJson('/createUser', body: body);

@@ -25,6 +25,10 @@ class ProfileState extends Equatable {
   final int cashbackPercent;
   final List<Transaction> transactions;
 
+  /// История грузится отдельным запросом и дольше карточки — пока она
+  /// в пути, экран истории показывает лоадер, а не «операций нет».
+  final bool isHistoryLoading;
+
   const ProfileState({
     this.isLoading = true,
     this.name = '',
@@ -33,6 +37,7 @@ class ProfileState extends Equatable {
     this.level = '',
     this.cashbackPercent = 0,
     this.transactions = const [],
+    this.isHistoryLoading = true,
   });
 
   ProfileState copyWith({
@@ -43,6 +48,7 @@ class ProfileState extends Equatable {
     String? level,
     int? cashbackPercent,
     List<Transaction>? transactions,
+    bool? isHistoryLoading,
   }) {
     return ProfileState(
       isLoading: isLoading ?? this.isLoading,
@@ -52,6 +58,7 @@ class ProfileState extends Equatable {
       level: level ?? this.level,
       cashbackPercent: cashbackPercent ?? this.cashbackPercent,
       transactions: transactions ?? this.transactions,
+      isHistoryLoading: isHistoryLoading ?? this.isHistoryLoading,
     );
   }
 
@@ -67,5 +74,5 @@ class ProfileState extends Equatable {
 
   @override
   List<Object?> get props =>
-      [isLoading, name, phone, balance, level, cashbackPercent, transactions];
+      [isLoading, name, phone, balance, level, cashbackPercent, transactions, isHistoryLoading];
 }

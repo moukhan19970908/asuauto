@@ -20,7 +20,7 @@ const Map<int, List<SpecialOffer>> kSpecialOffersByCityId = {
     ),
   ],
   // Атырау
-  4: [
+  3: [
     SpecialOffer(
       title: 'Замена АКПП -50%',
       description: 'Меняем масло в АКПП со скидкой 50%',

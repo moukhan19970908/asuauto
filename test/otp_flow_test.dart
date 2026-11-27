@@ -74,6 +74,8 @@ void main() {
       phone: '+7 (777) 111-22-33',
       carName: 'Toyota Camry',
       vinCode: 'JT1234567890',
+      cityId: 3,
+      managerId: 4,
     ));
     await bloc.stream.firstWhere((s) => s.status == AuthStatus.otpSent);
 
@@ -87,6 +89,8 @@ void main() {
     expect(createBody!['phone'], '77771112233');
     expect(createBody!['car_name'], 'Toyota Camry');
     expect(createBody!['vin_code'], 'JT1234567890');
+    expect(createBody!['city_id'], 3);
+    expect(createBody!['manager_id'], 4);
     expect(done.user!.id, 'abc-123');
     // Баланс и процент кэшбэка приходят из /checkUser, а не нулями.
     expect(done.user!.cashbackPercent, 1);
@@ -118,6 +122,7 @@ void main() {
 
     expect(createBody!.containsKey('car_name'), isFalse);
     expect(createBody!.containsKey('vin_code'), isFalse);
+    expect(createBody!.containsKey('manager_id'), isFalse);
 
     await bloc.close();
   });

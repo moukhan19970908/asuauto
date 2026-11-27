@@ -28,7 +28,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       ProfileLoaded event, Emitter<ProfileState> emit) async {
     final user = this.user;
     if (user == null) {
-      emit(state.copyWith(isLoading: false));
+      emit(state.copyWith(isLoading: false, isHistoryLoading: false));
       return;
     }
 
@@ -64,6 +64,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       emit(state.copyWith(transactions: history));
     } on ApiException {
       // «Пустой ответ от 1С» и сетевые ошибки — показываем «операций нет».
+    } finally {
+      // Лоадер снимаем при любом исходе, чтобы он не завис.
+      if (!emit.isDone) emit(state.copyWith(isHistoryLoading: false));
     }
   }
 }

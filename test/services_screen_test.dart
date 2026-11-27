@@ -69,7 +69,7 @@ void main() {
   testWidgets('для Жанаозена показывает пустое состояние', (tester) async {
     final cityBloc = await _pumpServices(tester);
 
-    cityBloc.add(const CityChanged(3)); // Жанаозен — прайса нет
+    cityBloc.add(const CityChanged(4)); // Жанаозен — прайса нет
     await tester.pumpAndSettle();
 
     expect(find.text('Прайс скоро появится'), findsOneWidget);

@@ -65,6 +65,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       carName: event.carName,
       vinCode: event.vinCode,
       cityId: event.cityId,
+      managerId: event.managerId,
       otpTimerSeconds: 0,
       codeExpired: false,
       inputLocked: false,
@@ -243,6 +244,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         carName: state.carName,
         vinCode: state.vinCode,
         cityId: state.cityId,
+        managerId: state.managerId,
       );
       var user = UserModel(
         exists: true,

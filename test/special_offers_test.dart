@@ -66,7 +66,7 @@ void main() {
     expect(find.text('Спецпредложения'), findsOneWidget);
     expect(find.text('Замена АКПП -50%'), findsOneWidget);
 
-    cityBloc.add(const CityChanged(4)); // Атырау
+    cityBloc.add(const CityChanged(3)); // Атырау
     await tester.pumpAndSettle();
     await _scrollToOffers(tester);
     expect(find.text('Замена АКПП -50%'), findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
   testWidgets('в Жанаозене блока спецпредложений нет', (tester) async {
     await pumpHome(tester);
 
-    cityBloc.add(const CityChanged(3)); // Жанаозен — акций нет
+    cityBloc.add(const CityChanged(4)); // Жанаозен — акций нет
     await tester.pumpAndSettle();
 
     expect(find.text('Спецпредложения'), findsNothing);

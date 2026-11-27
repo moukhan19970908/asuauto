@@ -13,7 +13,6 @@ import '../../profile/screens/purchase_history_screen.dart';
 import '../../services/screens/services_screen.dart';
 import '../../shops/widgets/shop_locations_sheet.dart';
 import '../widgets/cashback_level_card.dart';
-import '../widgets/kaspi_banner.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -102,7 +101,7 @@ class HomeScreen extends StatelessWidget {
                     title: 'Наши\nадреса',
                     subtitle: 'Магазины и сервисы на карте 2ГИС',
                     // Показываем точки выбранного города со ссылками
-                    // на 2ГИС; витрина Kaspi — в баннере ниже.
+                    // на 2ГИС.
                     onTap: () => ShopLocationsSheet.show(context),
                   ),
                 ),
@@ -122,9 +121,6 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          // Витрина в Kaspi.
-          const KaspiBanner(),
           const SizedBox(height: 20),
           // Спецпредложения. Для города без акций блок не показываем.
           if (offers.isNotEmpty) ...[

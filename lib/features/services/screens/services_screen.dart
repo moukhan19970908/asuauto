@@ -31,7 +31,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
   Widget build(BuildContext context) {
     return BlocBuilder<CityBloc, CityState>(
       builder: (context, cityState) {
-        final all = kServicesByCityId[cityState.cityId] ?? const <ServiceItem>[];
+        final all = _uniqueByTitle(
+          kServicesByCityId[cityState.cityId] ?? const <ServiceItem>[],
+        );
         final query = _query.trim().toLowerCase();
         final items = query.isEmpty
             ? all
@@ -113,6 +115,32 @@ class _ServicesScreenState extends State<ServicesScreen> {
       },
     );
   }
+}
+
+/// Одна услуга в прайсе заведена несколько раз под разные условия («Замена
+/// масла в АКПП» — без снятия поддона, с поддоном, вариатор…). Цену в списке
+/// не показываем, так что пользователю это выглядит как дубли: оставляем одну
+/// позицию на название. Уточнение у таких позиций убираем — оно описывало
+/// только один из вариантов. Акцию сохраняем, если она есть хоть у одного.
+List<ServiceItem> _uniqueByTitle(List<ServiceItem> items) {
+  final groups = <String, List<ServiceItem>>{};
+  for (final item in items) {
+    groups.putIfAbsent(item.title, () => []).add(item);
+  }
+  return [
+    for (final group in groups.values)
+      if (group.length == 1)
+        group.first
+      else
+        ServiceItem(
+          title: group.first.title,
+          category: group.first.category,
+          price: group.first.price,
+          promo: group
+              .map((s) => s.promo)
+              .firstWhere((p) => p != null, orElse: () => null),
+        ),
+  ];
 }
 
 /// «1 услуга», «2 услуги», «5 услуг».

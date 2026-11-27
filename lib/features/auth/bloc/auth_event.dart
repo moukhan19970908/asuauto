@@ -22,16 +22,21 @@ class SendOtpSubmitted extends AuthEvent {
   /// id выбранного города из [kCities].
   final int cityId;
 
+  /// id выбранного менеджера из `/getManagers`; 0 — не выбран.
+  final int managerId;
+
   const SendOtpSubmitted({
     required this.name,
     required this.phone,
     this.carName = '',
     this.vinCode = '',
     this.cityId = kDefaultCityId,
+    this.managerId = 0,
   });
 
   @override
-  List<Object?> get props => [name, phone, carName, vinCode, cityId];
+  List<Object?> get props =>
+      [name, phone, carName, vinCode, cityId, managerId];
 }
 
 /// Экран 2: повторная отправка кода (тот же `/sendOtp`, по сохранённому номеру).

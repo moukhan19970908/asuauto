@@ -51,7 +51,7 @@ const Map<int, List<ShopLocation>> kShopsByCityId = {
     ),
   ],
   // Атырау
-  4: [
+  3: [
     ShopLocation(
       title: 'Улица Курмангазы, 60',
       address: 'Жеруйык м-н',
