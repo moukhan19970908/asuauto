@@ -59,7 +59,10 @@ void main() {
     expect(find.text('Сункар'), findsOneWidget);
     expect(find.text('Микрорайон 28А, 30/22'), findsOneWidget);
     expect(find.text('Микрорайон 6А, 20/1'), findsOneWidget);
-    expect(find.text('Улица Кайсагалиев Гарипулла, 8/1'), findsOneWidget);
+    expect(find.text('Liqui Moly'), findsOneWidget);
+    expect(find.text('Промышленная зона 9, 19/4'), findsOneWidget);
+    // Кайсагалиева — точка Жанаозена, в Актау её нет.
+    expect(find.text('Улица Кайсагалиев Гарипулла, 8/1'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -86,17 +89,15 @@ void main() {
     expect(find.text('Жеруйык м-н'), findsOneWidget);
   });
 
-  testWidgets('город без магазинов: понятная заглушка', (tester) async {
+  testWidgets('в Жанаозене точка на улице Кайсагалиев', (tester) async {
     await pumpHome(tester);
 
     cityBloc.add(const CityChanged(4)); // Жанаозен
     await tester.pumpAndSettle();
     await _openShops(tester);
 
-    expect(
-      find.textContaining('В городе Жанаозен магазина пока нет'),
-      findsOneWidget,
-    );
+    expect(find.text('Улица Кайсагалиев Гарипулла, 8/1'), findsOneWidget);
+    expect(find.text('БЦ Кулагер'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

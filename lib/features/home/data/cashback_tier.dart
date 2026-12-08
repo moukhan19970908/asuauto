@@ -29,11 +29,13 @@ const List<CashbackTier> kCashbackTiers = [
 /// из [kCashbackTiers] по проценту, иначе из имени ступени.
 List<CashbackTier> tiersFromLevels(List<CashbackLevel> levels) {
   final tiers = levels
-      .map((level) => CashbackTier(
-            percent: level.percent,
-            label: _labelFor(level),
-            spendThreshold: level.limit,
-          ))
+      .map(
+        (level) => CashbackTier(
+          percent: level.percent,
+          label: _labelFor(level),
+          spendThreshold: level.limit,
+        ),
+      )
       .toList();
   tiers.sort((a, b) => a.spendThreshold.compareTo(b.spendThreshold));
   return tiers;
@@ -45,10 +47,7 @@ CashbackTier currentCashbackTier(
   List<CashbackTier> tiers = kCashbackTiers,
 ]) {
   final list = tiers.isEmpty ? kCashbackTiers : tiers;
-  return list.lastWhere(
-    (t) => t.percent <= percent,
-    orElse: () => list.first,
-  );
+  return list.lastWhere((t) => t.percent <= percent, orElse: () => list.first);
 }
 
 /// Следующая ступень или null, если уже максимальная.

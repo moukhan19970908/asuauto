@@ -48,13 +48,13 @@ void main() {
 
     // Прокручиваем до нижних блоков — проверяем, что и они без overflow.
     await tester.scrollUntilVisible(
-      find.text('Перейти в Kaspi Магазин'),
+      find.text('Наши услуги\nи сервисы'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Перейти в Kaspi Магазин'), findsOneWidget);
+    expect(find.text('Наши услуги\nи сервисы'), findsOneWidget);
     // В Актау акций нет — блока спецпредложений быть не должно.
     expect(find.text('Спецпредложения'), findsNothing);
 

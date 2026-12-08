@@ -223,4 +223,65 @@ void main() {
 
     await bloc.close();
   });
+
+  group('срок сгорания бонусов', () {
+    /// Пример ответа /getHistory: последняя покупка 7 декабря.
+    const history = [
+      {'date': '2026-12-07', 'number': 'ИОЦБ-129701', 'amount': 750,
+       'type': 'Покупка товара', 'name': 'Омыватель стекла  -20*  5л',
+       'source': 'Чек ККМ'},
+      {'date': '2026-11-02', 'number': 'ИОЦБ-129698', 'amount': 62900,
+       'type': 'Замена масла', 'name': 'L/M MOLYGEN 8576', 'source': 'Чек ККМ'},
+    ];
+
+    Future<HomeState> settledAt(DateTime now, Object historyBody) async {
+      final mock = MockClient((request) async {
+        if (request.url.path.endsWith('/getHistory')) {
+          return _json(historyBody, 200);
+        }
+        return _json({'error': 'нет связи'}, 500);
+      });
+      final bloc = HomeBloc(
+        user: _cached,
+        authRepository: AuthRepository(api: ApiClient(client: mock)),
+        loyaltyRepository: LoyaltyRepository(api: ApiClient(client: mock)),
+        profileRepository: ProfileRepository(api: ApiClient(client: mock)),
+        now: () => now,
+      );
+      addTearDown(bloc.close);
+      return _settled(bloc);
+    }
+
+    test('прошло 10 дней — осталось 170', () async {
+      // Время суток не влияет: считаем по датам.
+      final state = await settledAt(DateTime(2026, 12, 17, 23, 30), history);
+      expect(state.bonusDaysLeft, 170);
+      expect(state.showBonusExpiry, isTrue);
+      expect(state.bonusExpiryProgress, closeTo(170 / 180, 1e-9));
+    });
+
+    test('покупка сегодня — полный срок 180 дней', () async {
+      final state = await settledAt(DateTime(2026, 12, 7, 9), history);
+      expect(state.bonusDaysLeft, 180);
+      expect(state.bonusExpiryProgress, 1.0);
+    });
+
+    test('ровно 180 дней — 0, ползунок скрыт', () async {
+      final state = await settledAt(
+          DateTime(2026, 12, 7).add(const Duration(days: 180)), history);
+      expect(state.bonusDaysLeft, 0);
+      expect(state.showBonusExpiry, isFalse);
+    });
+
+    test('срок вышел — отрицательное число, ползунок скрыт', () async {
+      final state = await settledAt(DateTime(2027, 8, 1), history);
+      expect(state.bonusDaysLeft, lessThan(0));
+      expect(state.showBonusExpiry, isFalse);
+    });
+
+    test('истории нет — ползунок скрыт', () async {
+      final state = await settledAt(DateTime(2026, 12, 17), const []);
+      expect(state.showBonusExpiry, isFalse);
+    });
+  });
 }

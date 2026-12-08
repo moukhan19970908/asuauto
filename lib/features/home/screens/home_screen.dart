@@ -5,14 +5,16 @@ import '../bloc/home_event.dart';
 import '../bloc/home_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/balance_card.dart';
-import '../../../core/widgets/location_selector.dart';
 import '../../city/bloc/city_bloc.dart';
 import '../data/special_offer.dart';
 import '../../loyalty/screens/cashback_levels_screen.dart';
 import '../../profile/screens/purchase_history_screen.dart';
 import '../../services/screens/services_screen.dart';
 import '../../shops/widgets/shop_locations_sheet.dart';
+import '../widgets/best_sellers_section.dart';
+import '../widgets/bonus_expiry_card.dart';
 import '../widgets/cashback_level_card.dart';
+import '../widgets/contact_us_button.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -24,11 +26,6 @@ class HomeScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
-            titleSpacing: 16,
-            title: const Align(
-              alignment: Alignment.centerLeft,
-              child: LocationSelector(),
-            ),
             actions: [
               IconButton(
                 icon: const Icon(Icons.notifications_none),
@@ -56,8 +53,10 @@ class HomeScreen extends StatelessWidget {
         if (bloc.state.isRefreshing) return;
         bloc.add(HomeRefreshed());
         // orElse — на случай, если экран закроют во время запроса.
-        await bloc.stream
-            .firstWhere((s) => !s.isRefreshing, orElse: () => bloc.state);
+        await bloc.stream.firstWhere(
+          (s) => !s.isRefreshing,
+          orElse: () => bloc.state,
+        );
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -67,9 +66,7 @@ class HomeScreen extends StatelessWidget {
             cashback: state.cashbackText,
             actionLabel: 'История',
             onAction: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const PurchaseHistoryScreen(),
-              ),
+              MaterialPageRoute(builder: (_) => const PurchaseHistoryScreen()),
             ),
           ),
           const SizedBox(height: 12),
@@ -83,11 +80,25 @@ class HomeScreen extends StatelessWidget {
             hasNextLevel: state.hasNextLevel,
             progress: state.levelProgress,
             onDetails: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const CashbackLevelsScreen(),
-              ),
+              MaterialPageRoute(builder: (_) => const CashbackLevelsScreen()),
             ),
           ),
+          // Срок сгорания бонусов — от даты последней покупки.
+          if (state.showBonusExpiry) ...[
+            const SizedBox(height: 12),
+            BonusExpiryCard(
+              daysLeft: state.bonusDaysLeft,
+              progress: state.bonusExpiryProgress,
+            ),
+          ],
+          const SizedBox(height: 20),
+          // Хиты продаж; если сервер ничего не отдал — блока нет.
+          if (state.bestSellers.isNotEmpty) ...[
+            BestSellersSection(items: state.bestSellers),
+            const SizedBox(height: 12),
+          ],
+          // WhatsApp выбранного города.
+          const ContactUsButton(),
           const SizedBox(height: 16),
           // Quick action buttons. IntrinsicHeight ограничивает высоту Row,
           // чтобы stretch выровнял карточки, а не растянул их до бесконечности.
@@ -112,9 +123,7 @@ class HomeScreen extends StatelessWidget {
                     title: 'Наши услуги\nи сервисы',
                     subtitle: 'Сервис и услуга Asu Auto',
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ServicesScreen(),
-                      ),
+                      MaterialPageRoute(builder: (_) => const ServicesScreen()),
                     ),
                   ),
                 ),
@@ -131,10 +140,10 @@ class HomeScreen extends StatelessWidget {
                   child: Text(
                     'Спецпредложения',
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -145,11 +154,15 @@ class HomeScreen extends StatelessWidget {
                       Text(
                         'Все',
                         style: TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700),
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      Icon(Icons.chevron_right,
-                          color: AppColors.primary, size: 20),
+                      Icon(
+                        Icons.chevron_right,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
                     ],
                   ),
                 ),
@@ -203,15 +216,17 @@ class _ActionCard extends StatelessWidget {
             Text(
               title,
               style: const TextStyle(
-                  fontWeight: FontWeight.w700, fontSize: 15, height: 1.2),
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                height: 1.2,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(fontSize: 12),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontSize: 12),
             ),
           ],
         ),
@@ -257,8 +272,10 @@ class _OfferCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.white,
                     borderRadius: BorderRadius.circular(8),
@@ -266,9 +283,10 @@ class _OfferCard extends StatelessWidget {
                   child: const Text(
                     'Акция',
                     style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700),
+                      color: AppColors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const Spacer(),

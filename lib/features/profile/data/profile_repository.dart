@@ -31,13 +31,20 @@ class ProfileRepository {
         .toList(growable: false);
   }
 
-  /// Сумма покупок с даты [from] по тому же `/getHistory`.
+  /// Сводка по `/getHistory` для главной — одним запросом:
+  /// траты с даты [spentFrom] и дата последней покупки.
   ///
-  /// По ней считается прогресс до следующей ступени кэшбэка: 1С отдаёт
+  /// Траты нужны для прогресса до следующей ступени кэшбэка: 1С отдаёт
   /// начало расчётного периода в `/getLevels` (`startDate`), а сами траты
   /// приходится складывать из истории — отдельного метода под это нет.
-  /// Записи без распознанной даты пропускаем, чтобы не завысить сумму.
-  Future<int> spentSince(String phone, DateTime from) async {
+  /// [spentFrom] == null — траты не считаем (0).
+  ///
+  /// Дата последней покупки — для срока сгорания бонусов. Записи без
+  /// распознанной даты пропускаем и там, и там.
+  Future<PurchaseStats> purchaseStats(
+    String phone, {
+    DateTime? spentFrom,
+  }) async {
     final normalized = normalizePhone(phone);
     if (normalized == null) {
       throw const ApiException('Некорректный номер телефона.');
@@ -49,21 +56,41 @@ class ProfileRepository {
     );
 
     var total = 0;
+    DateTime? last;
     for (final row in list.whereType<Map<String, dynamic>>()) {
-      final date = parseApiDate(_first(row, ['date', 'Date', 'дата', 'period']));
-      if (date == null || date.isBefore(from)) continue;
-      total += _toInt(_first(row, ['amount', 'sum', 'Sum', 'points', 'ball']));
+      final date = parseApiDate(
+        _first(row, ['date', 'Date', 'дата', 'period']),
+      );
+      if (date == null) continue;
+      if (last == null || date.isAfter(last)) last = date;
+      if (spentFrom != null && !date.isBefore(spentFrom)) {
+        total += _toInt(
+          _first(row, ['amount', 'sum', 'Sum', 'points', 'ball']),
+        );
+      }
     }
-    return total;
+    return PurchaseStats(spent: total, lastPurchaseDate: last);
   }
 
+  /// Сумма покупок с даты [from] по `/getHistory`.
+  Future<int> spentSince(String phone, DateTime from) async =>
+      (await purchaseStats(phone, spentFrom: from)).spent;
+
   Transaction _itemFromJson(Map<String, dynamic> json) {
-    final amount = _toInt(_first(json, ['amount', 'sum', 'Sum', 'points', 'ball']));
+    final amount = _toInt(
+      _first(json, ['amount', 'sum', 'Sum', 'points', 'ball']),
+    );
     final isPositive = _isPositive(json, amount);
 
     return Transaction(
-      title: _first(json, ['title', 'name', 'description', 'operation', 'Наименование'])
-              ?.toString() ??
+      title:
+          _first(json, [
+            'title',
+            'name',
+            'description',
+            'operation',
+            'Наименование',
+          ])?.toString() ??
           'Операция',
       date: _first(json, ['date', 'Date', 'дата', 'period'])?.toString() ?? '',
       amount: amount.abs(),
@@ -74,13 +101,21 @@ class ProfileRepository {
   /// Начисление или списание. Сначала смотрим текстовый тип операции,
   /// иначе — знак суммы.
   bool _isPositive(Map<String, dynamic> json, int amount) {
-    final type =
-        _first(json, ['type', 'operationType', 'kind', 'Тип'])?.toString().toLowerCase();
+    final type = _first(json, [
+      'type',
+      'operationType',
+      'kind',
+      'Тип',
+    ])?.toString().toLowerCase();
     if (type != null) {
-      if (type.contains('списан') || type.contains('debit') || type.contains('minus')) {
+      if (type.contains('списан') ||
+          type.contains('debit') ||
+          type.contains('minus')) {
         return false;
       }
-      if (type.contains('начисл') || type.contains('credit') || type.contains('plus')) {
+      if (type.contains('начисл') ||
+          type.contains('credit') ||
+          type.contains('plus')) {
         return true;
       }
     }
@@ -102,4 +137,14 @@ class ProfileRepository {
     }
     return 0;
   }
+}
+
+/// Итог [ProfileRepository.purchaseStats].
+class PurchaseStats {
+  final int spent;
+
+  /// null — покупок с датой в истории нет.
+  final DateTime? lastPurchaseDate;
+
+  const PurchaseStats({required this.spent, required this.lastPurchaseDate});
 }

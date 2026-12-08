@@ -38,8 +38,9 @@ const Map<int, List<ShopLocation>> kShopsByCityId = {
       mapUrl: 'https://go.2gis.com/pjnmQ',
     ),
     ShopLocation(
-      title: 'Улица Кайсагалиев Гарипулла, 8/1',
-      mapUrl: 'https://go.2gis.com/D4MuT',
+      title: 'Liqui Moly',
+      address: 'Промышленная зона 9, 19/4',
+      mapUrl: 'https://2gis.kz/aktau/geo/70000001115463850',
     ),
   ],
   // Актобе
@@ -56,6 +57,13 @@ const Map<int, List<ShopLocation>> kShopsByCityId = {
       title: 'Улица Курмангазы, 60',
       address: 'Жеруйык м-н',
       mapUrl: 'https://go.2gis.com/K7QEl',
+    ),
+  ],
+  // Жанаозен
+  4: [
+    ShopLocation(
+      title: 'Улица Кайсагалиев Гарипулла, 8/1',
+      mapUrl: 'https://go.2gis.com/D4MuT',
     ),
   ],
 };

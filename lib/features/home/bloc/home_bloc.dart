@@ -5,6 +5,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../auth/data/user_model.dart';
 import '../../loyalty/data/loyalty_repository.dart';
 import '../../profile/data/profile_repository.dart';
+import '../data/best_seller.dart';
 import '../data/cashback_tier.dart';
 import 'home_event.dart';
 import 'home_state.dart';
@@ -16,6 +17,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final AuthRepository _authRepository;
   final LoyaltyRepository _loyaltyRepository;
   final ProfileRepository _profileRepository;
+  final BestSellersRepository _bestSellersRepository;
+
+  /// Хиты продаж: при ошибке сети остаются прошлые.
+  List<BestSeller> _bestSellers = const [];
 
   /// Ступени кэшбэка: до ответа `/getLevels` — запасной список.
   List<CashbackTier> _tiers = kCashbackTiers;
@@ -27,19 +32,31 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   /// Траты за расчётный период — числитель «до следующего уровня».
   int _spent = 0;
 
+  /// Дата последней покупки из `/getHistory` — от неё считается срок
+  /// сгорания бонусов. null — покупок нет или история не загрузилась.
+  DateTime? _lastPurchaseDate;
+
   /// Последняя известная карточка клиента.
   UserModel? _user;
+
+  /// Текущее время; в тестах подменяется, чтобы срок сгорания не плыл.
+  final DateTime Function() _now;
 
   HomeBloc({
     this.user,
     AuthRepository? authRepository,
     LoyaltyRepository? loyaltyRepository,
     ProfileRepository? profileRepository,
-  })  : _authRepository = authRepository ?? AuthRepository(),
-        _loyaltyRepository = loyaltyRepository ?? LoyaltyRepository(),
-        _profileRepository = profileRepository ?? ProfileRepository(),
-        _user = user,
-        super(const HomeState()) {
+    BestSellersRepository? bestSellersRepository,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now,
+       _authRepository = authRepository ?? AuthRepository(),
+       _loyaltyRepository = loyaltyRepository ?? LoyaltyRepository(),
+       _profileRepository = profileRepository ?? ProfileRepository(),
+       _bestSellersRepository =
+           bestSellersRepository ?? BestSellersRepository(),
+       _user = user,
+       super(const HomeState()) {
     on<HomeLoaded>(_onLoaded);
     on<HomeRefreshed>(_onRefreshed);
     add(HomeLoaded());
@@ -53,7 +70,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   Future<void> _onRefreshed(
-      HomeRefreshed event, Emitter<HomeState> emit) async {
+    HomeRefreshed event,
+    Emitter<HomeState> emit,
+  ) async {
     emit(state.copyWith(isRefreshing: true));
     await _refresh(emit);
   }
@@ -91,14 +110,25 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         // Ступени остаются прежними (запасной список или прошлый ответ).
       }
 
-      // Траты за период складываем из истории покупок.
-      final periodStart = _periodStart;
-      if (periodStart != null && phone.isNotEmpty) {
+      // Траты за период и дату последней покупки берём из истории
+      // покупок одним запросом.
+      if (phone.isNotEmpty) {
         try {
-          _spent = await _profileRepository.spentSince(phone, periodStart);
+          final stats = await _profileRepository.purchaseStats(
+            phone,
+            spentFrom: _periodStart,
+          );
+          if (_periodStart != null) _spent = stats.spent;
+          _lastPurchaseDate = stats.lastPurchaseDate;
         } on ApiException {
-          // «Пустой ответ от 1С» и сетевые ошибки — прогресс не трогаем.
+          // «Пустой ответ от 1С» и сетевые ошибки — прошлые значения.
         }
+      }
+
+      try {
+        _bestSellers = await _bestSellersRepository.getBestSellers();
+      } on ApiException {
+        // Хиты не загрузились — оставляем прошлые (или блок скрыт).
       }
     } finally {
       emit(_stateFrom(isLoading: false, isRefreshing: false));
@@ -122,6 +152,21 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       spentToNextLevel: _spent,
       nextLevelThreshold: next?.spendThreshold ?? 0,
       nextLevelPercent: next?.percent ?? 0,
+      bonusDaysLeft: _bonusDaysLeft(),
+      bestSellers: _bestSellers,
     );
+  }
+
+  /// Сколько дней осталось до сгорания бонусов: [kBonusLifetimeDays] минус
+  /// дни с последней покупки. Считаем по календарным датам, без времени.
+  /// 0 — покупок нет.
+  int _bonusDaysLeft() {
+    final last = _lastPurchaseDate;
+    if (last == null) return 0;
+    final now = _now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final lastDay = DateTime.utc(last.year, last.month, last.day);
+    final passed = today.difference(lastDay).inDays;
+    return kBonusLifetimeDays - passed;
   }
 }

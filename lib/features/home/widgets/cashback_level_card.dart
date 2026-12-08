@@ -58,8 +58,11 @@ class CashbackLevelCard extends StatelessWidget {
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.percent,
-                    color: AppColors.white, size: 24),
+                child: const Icon(
+                  Icons.percent,
+                  color: AppColors.white,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -112,8 +115,9 @@ class CashbackLevelCard extends StatelessWidget {
                 value: progress,
                 minHeight: 8,
                 backgroundColor: trackColor,
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.primary,
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -214,9 +218,7 @@ class _DetailsButton extends StatelessWidget {
         minimumSize: const Size(0, 44),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       child: const Text(
         'Подробнее',

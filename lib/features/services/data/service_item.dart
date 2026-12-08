@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 /// взгляда — масло, коробка, тормоза и так далее.
 enum ServiceCategory {
   engineOil(Icons.oil_barrel),
-  transmission(Icons.settings),
   coolant(Icons.thermostat),
-  brakes(Icons.disc_full),
-  filters(Icons.filter_alt),
+  brakes(Icons.do_not_disturb_on_total_silence),
+  brakeFluid(Icons.opacity),
+  airFilter(Icons.air),
+  cabinFilter(Icons.airline_seat_recline_normal),
+  fuelFilter(Icons.local_gas_station),
   spark(Icons.bolt),
+  heater(Icons.heat_pump),
   climate(Icons.ac_unit),
   grease(Icons.water_drop),
   diagnostics(Icons.troubleshoot);

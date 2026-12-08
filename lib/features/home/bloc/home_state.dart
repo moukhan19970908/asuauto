@@ -1,5 +1,11 @@
 import 'package:equatable/equatable.dart';
 
+import '../data/best_seller.dart';
+
+/// Срок жизни бонусов: столько дней после последней покупки они ещё
+/// действуют, потом сгорают.
+const int kBonusLifetimeDays = 180;
+
 class HomeState extends Equatable {
   final bool isLoading;
 
@@ -19,6 +25,13 @@ class HomeState extends Equatable {
   final int nextLevelThreshold;
   final int nextLevelPercent;
 
+  /// Дней до сгорания бонусов. 0 и меньше — ползунок не показываем:
+  /// покупок нет или срок уже вышел.
+  final int bonusDaysLeft;
+
+  /// Хиты продаж с `/getBestSellers`. Пусто — блок на главной скрыт.
+  final List<BestSeller> bestSellers;
+
   const HomeState({
     this.isLoading = true,
     this.isRefreshing = false,
@@ -28,7 +41,15 @@ class HomeState extends Equatable {
     this.spentToNextLevel = 0,
     this.nextLevelThreshold = 0,
     this.nextLevelPercent = 0,
+    this.bonusDaysLeft = 0,
+    this.bestSellers = const [],
   });
+
+  bool get showBonusExpiry => bonusDaysLeft > 0;
+
+  /// Доля оставшегося срока для ползунка: 1.0 — только что купили.
+  double get bonusExpiryProgress =>
+      (bonusDaysLeft / kBonusLifetimeDays).clamp(0.0, 1.0);
 
   String get cashbackText => '$cashbackPercent%';
 
@@ -48,6 +69,8 @@ class HomeState extends Equatable {
     int? spentToNextLevel,
     int? nextLevelThreshold,
     int? nextLevelPercent,
+    int? bonusDaysLeft,
+    List<BestSeller>? bestSellers,
   }) {
     return HomeState(
       isLoading: isLoading ?? this.isLoading,
@@ -58,18 +81,21 @@ class HomeState extends Equatable {
       spentToNextLevel: spentToNextLevel ?? this.spentToNextLevel,
       nextLevelThreshold: nextLevelThreshold ?? this.nextLevelThreshold,
       nextLevelPercent: nextLevelPercent ?? this.nextLevelPercent,
+      bonusDaysLeft: bonusDaysLeft ?? this.bonusDaysLeft,
+      bestSellers: bestSellers ?? this.bestSellers,
     );
   }
 
   @override
   List<Object?> get props => [
-        isLoading,
-        isRefreshing,
-        balance,
-        cashbackPercent,
-        statusLabel,
-        spentToNextLevel,
-        nextLevelThreshold,
-        nextLevelPercent,
-      ];
+    isLoading,
+    isRefreshing,
+    balance,
+    cashbackPercent,
+    statusLabel,
+    spentToNextLevel,
+    nextLevelThreshold,
+    nextLevelPercent,
+    bonusDaysLeft,
+  ];
 }
