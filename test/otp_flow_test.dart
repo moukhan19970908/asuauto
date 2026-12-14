@@ -28,8 +28,26 @@ http.Response _card(String id) => _json({
       'balance': 2500,
     }, 200);
 
-AuthBloc _bloc(http.Client client) =>
-    AuthBloc(repository: AuthRepository(api: ApiClient(client: client)));
+/// Отвечает на `/isSmsRequired`, остальные запросы отдаёт в [client].
+http.Client _withSms(http.Client client, {bool required = true}) =>
+    MockClient((request) async {
+      if (request.url.path.endsWith('/isSmsRequired')) {
+        expect(request.method, 'GET'); // на POST сервер отвечает 405
+        return _json({'smsRequired': required}, 200);
+      }
+      // Пришедший запрос уже финализирован — дальше отправляем копию.
+      final copy = http.Request(request.method, request.url)
+        ..headers.addAll(request.headers)
+        ..bodyBytes = request.bodyBytes;
+      return http.Response.fromStream(await client.send(copy));
+    });
+
+AuthBloc _bloc(http.Client client, {bool smsRequired = true}) => AuthBloc(
+      repository: AuthRepository(
+        api: ApiClient(client: _withSms(client, required: smsRequired)),
+        pushToken: () async => null,
+      ),
+    );
 
 void main() {
   setUp(() {
@@ -147,7 +165,7 @@ void main() {
 
     final bloc = AuthBloc(
       repository: AuthRepository(
-        api: ApiClient(client: mock),
+        api: ApiClient(client: _withSms(mock)),
         pushToken: () async => 'fcm-token-123',
       ),
     );
@@ -182,7 +200,7 @@ void main() {
 
     final bloc = AuthBloc(
       repository: AuthRepository(
-        api: ApiClient(client: mock),
+        api: ApiClient(client: _withSms(mock)),
         pushToken: () async => null,
       ),
     );
@@ -304,6 +322,82 @@ void main() {
     expect(s.user, isNull);
     expect(s.canRetryCreate, isFalse); // createUser не ретраится автоматически
     expect(createCalls, 1);
+
+    await bloc.close();
+  });
+
+  test('smsRequired=false: код не отправляется, клиент создаётся сразу',
+      () async {
+    final paths = <String>[];
+    Map<String, dynamic>? createBody;
+    final mock = MockClient((request) async {
+      paths.add(request.url.path.split('/').last);
+      if (request.url.path.endsWith('/checkUser')) return _card('abc-123');
+      createBody = jsonDecode(request.body) as Map<String, dynamic>;
+      return _json({'clientId': 'abc-123'}, 200);
+    });
+
+    final bloc = _bloc(mock, smsRequired: false);
+    final statuses = <AuthStatus>[];
+    final sub = bloc.stream.listen((s) => statuses.add(s.status));
+    bloc.add(const SendOtpSubmitted(
+      name: 'Иван',
+      phone: '+7 (777) 111-22-33',
+      cityId: 3,
+      managerId: 4,
+    ));
+    final done =
+        await bloc.stream.firstWhere((s) => s.status == AuthStatus.success);
+
+    expect(paths, ['createUser', 'checkUser']);
+    expect(createBody!['phone'], '77771112233'); // цифры, как после sendOtp
+    expect(createBody!['city_id'], 3);
+    expect(createBody!['manager_id'], 4);
+    expect(done.user!.phone, '77771112233');
+    expect(done.user!.balance, 2500);
+    // otpSent открыл бы экран подтверждения.
+    expect(statuses, isNot(contains(AuthStatus.otpSent)));
+
+    await sub.cancel();
+    await bloc.close();
+  });
+
+  test('smsRequired=false: ошибка createUser остаётся на экране формы',
+      () async {
+    for (final code in [400, 403, 504]) {
+      final mock = MockClient(
+          (request) async => _json({'error': 'Ошибка $code'}, code));
+
+      final bloc = _bloc(mock, smsRequired: false);
+      bloc.add(
+          const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+      final s =
+          await bloc.stream.firstWhere((s) => s.status != AuthStatus.loading);
+
+      expect(s.status, AuthStatus.failure);
+      expect(s.errorMessage, 'Ошибка $code');
+
+      await bloc.close();
+    }
+  });
+
+  test('isSmsRequired недоступен: ошибка на форме, sendOtp не зовётся',
+      () async {
+    final paths = <String>[];
+    final mock = MockClient((request) async {
+      paths.add(request.url.path.split('/').last);
+      return _json({'error': 'Сервис недоступен'}, 500);
+    });
+
+    final bloc = AuthBloc(
+        repository: AuthRepository(api: ApiClient(client: mock)));
+    bloc.add(const SendOtpSubmitted(name: 'Иван', phone: '+7 (777) 111-22-33'));
+    final s =
+        await bloc.stream.firstWhere((s) => s.status != AuthStatus.loading);
+
+    expect(s.status, AuthStatus.failure);
+    expect(s.errorMessage, 'Сервис недоступен');
+    expect(paths, ['isSmsRequired']);
 
     await bloc.close();
   });

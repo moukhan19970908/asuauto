@@ -109,8 +109,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // Город из формы становится городом приложения — его же показывает
       // пилюля в шапке и прайс услуг.
       context.read<CityBloc>().add(CityChanged(_cityId));
-      // На этом шаге отправляем только код. Данные формы передаются в стейт
-      // и будут использованы для createUser после подтверждения.
+      // Блок сам решит по /isSmsRequired: отправить код или сразу создать
+      // клиента. Данные формы передаются в стейт для createUser.
       context.read<AuthBloc>().add(SendOtpSubmitted(
             name: _nameCtrl.text.trim(),
             phone: _phoneCtrl.text.trim(),

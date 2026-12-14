@@ -5,10 +5,11 @@ import '../data/user_model.dart';
 
 /// [unknown] — ещё не знаем, есть ли сохранённая сессия (стартовый сплэш).
 /// [unauthenticated] — сохранённой сессии нет, показываем регистрацию.
-/// [loading] — идёт сетевой запрос (sendOtp/verifyOtp/createUser).
+/// [loading] — идёт сетевой запрос (isSmsRequired/sendOtp/verifyOtp/createUser).
 /// [otpSent] — код отправлен, показываем экран подтверждения.
 /// [success] — клиент создан/сессия поднята, пускаем в приложение.
-/// [failure] — ошибка на экране 1 (отправка кода не удалась).
+/// [failure] — ошибка на экране 1 (не удалось отправить код либо создать
+/// клиента, когда подтверждение отключено).
 enum AuthStatus {
   unknown,
   unauthenticated,

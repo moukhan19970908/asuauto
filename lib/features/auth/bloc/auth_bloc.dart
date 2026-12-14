@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/utils/phone_utils.dart';
 import '../data/auth_repository.dart';
 import '../data/user_model.dart';
 import 'auth_event.dart';
@@ -52,7 +53,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
-  // ── Экран 1: отправка кода ────────────────────────────────────────────
+  // ── Экран 1: отправка кода (или вход без него) ────────────────────────
 
   Future<void> _onSendOtp(
       SendOtpSubmitted event, Emitter<AuthState> emit) async {
@@ -73,7 +74,27 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       clearError: true,
       clearAttempts: true,
     ));
-    await _send(event.phone, emit, isResend: false);
+
+    final bool smsRequired;
+    try {
+      smsRequired = await _repository.isSmsRequired();
+    } on ApiException catch (e) {
+      emit(state.copyWith(
+          status: AuthStatus.failure, errorMessage: e.message));
+      return;
+    }
+
+    if (smsRequired) {
+      await _send(event.phone, emit, isResend: false);
+      return;
+    }
+
+    // Подтверждение отключено на сервере — сразу создаём клиента.
+    // Таймер мог остаться от прошлой отправки, если вернулись с экрана кода.
+    _stopTimer();
+    // Обычно номер к цифрам приводит ответ /sendOtp, здесь его не было.
+    emit(state.copyWith(phone: phoneDigits(event.phone)));
+    await _createUser(emit, withoutOtp: true);
   }
 
   Future<void> _onResendOtp(
@@ -234,7 +255,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     await _createUser(emit);
   }
 
-  Future<void> _createUser(Emitter<AuthState> emit) async {
+  /// [withoutOtp] — клиента создаём прямо с экрана 1, без ввода кода.
+  Future<void> _createUser(Emitter<AuthState> emit,
+      {bool withoutOtp = false}) async {
     emit(state.copyWith(
         status: AuthStatus.loading, canRetryCreate: false, clearError: true));
     try {
@@ -278,6 +301,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(state.copyWith(
           status: AuthStatus.success, user: user, clearError: true));
     } on ApiException catch (e) {
+      if (withoutOtp) {
+        // Экрана кода не было — ошибку показываем на форме, повтор там же.
+        emit(state.copyWith(
+            status: AuthStatus.failure, errorMessage: e.message));
+        return;
+      }
       _onCreateError(e, emit);
     }
   }

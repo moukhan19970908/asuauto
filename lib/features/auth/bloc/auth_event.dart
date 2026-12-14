@@ -11,8 +11,9 @@ abstract class AuthEvent extends Equatable {
 /// Старт приложения: пробуем поднять сессию из локального хранилища.
 class AppStarted extends AuthEvent {}
 
-/// Экран 1 «Продолжить»: первичная отправка кода. Данные формы сохраняются
-/// в стейте — они понадобятся для `createUser` после подтверждения.
+/// Экран 1 «Продолжить»: первичная отправка кода. Если `/isSmsRequired`
+/// вернул `false`, код не отправляется и клиент создаётся сразу. Данные формы
+/// сохраняются в стейте — они понадобятся для `createUser`.
 class SendOtpSubmitted extends AuthEvent {
   final String name;
   final String phone;

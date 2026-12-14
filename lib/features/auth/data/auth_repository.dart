@@ -31,6 +31,15 @@ class AuthRepository {
         _storage = storage ?? UserStorage(),
         _pushToken = pushToken ?? PushService.token;
 
+  /// Нужно ли подтверждать номер кодом — `GET /isSmsRequired`.
+  ///
+  /// Сервер отвечает `{"smsRequired": bool}`. Пропускаем подтверждение только
+  /// по явному `false`: при любом другом значении безопаснее запросить код.
+  Future<bool> isSmsRequired() async {
+    final json = await _api.getJson('/isSmsRequired');
+    return json['smsRequired'] != false;
+  }
+
   /// Запрашивает отправку кода подтверждения по WhatsApp — `POST /sendOtp`.
   /// [phone] — номер как ввёл пользователь; приводим к цифрам с кодом страны.
   Future<OtpSendResult> sendOtp(String phone) async {
@@ -55,7 +64,8 @@ class AuthRepository {
   }
 
   /// Создаёт клиента в 1С — `POST /createUser`. Вызывать только после
-  /// успешного [verifyOtp]. Пустые [carName]/[vinCode] не отправляются.
+  /// успешного [verifyOtp] либо когда [isSmsRequired] вернул `false`.
+  /// Пустые [carName]/[vinCode] не отправляются.
   /// [cityId] — id города из `/getCities`, [managerId] — из `/getManagers`;
   /// 0 означает «не выбран», такое поле не отправляется.
   Future<Map<String, dynamic>> createUser({
